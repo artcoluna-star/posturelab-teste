@@ -1295,6 +1295,38 @@ async function prepLogo(file) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return {logo: c.toDataURL('image/png'), logoW: c.width, logoH: c.height};
 }
+const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
+function addrHtml(p, a) {
+  a = a || {}; const v = k => esc(a[k] || '');
+  return `<fieldset class="lg" style="grid-column:1/-1"><legend>${p === 'c' ? 'Endereço da clínica' : 'Endereço de cobrança'}</legend><div class="form">
+    <label class="f">CEP *<input name="${p}_cep" value="${v('cep')}" inputmode="numeric" placeholder="00000-000" maxlength="9" required></label>
+    <label class="f" style="grid-column:span 2">Rua / logradouro *<input name="${p}_rua" value="${v('rua')}" required></label>
+    <label class="f">Número *<input name="${p}_num" value="${v('num')}" required placeholder="ou S/N"></label>
+    <label class="f">Complemento<input name="${p}_comp" value="${v('comp')}" placeholder="Sala, loja, bloco"></label>
+    <label class="f">Bairro *<input name="${p}_bairro" value="${v('bairro')}" required></label>
+    <label class="f">Cidade *<input name="${p}_cidade" value="${v('cidade')}" required></label>
+    <label class="f">Estado *<select name="${p}_uf" required><option value="">Selecione</option>${UFS.map(u => `<option ${a.uf === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
+    <label class="f">País *<input name="${p}_pais" value="${esc(a.pais || 'Brasil')}" required></label></div>
+    <p class="small muted" id="${p}_cepMsg" style="margin:0">Digite o CEP para preencher rua, bairro, cidade e estado automaticamente.</p></fieldset>`;
+}
+const addrTxt = a => !a ? '' : [[a.rua, a.num].filter(Boolean).join(', '), a.comp, a.bairro, [a.cidade, a.uf].filter(Boolean).join(' - '), a.cep && 'CEP ' + a.cep, a.pais && a.pais !== 'Brasil' ? a.pais : ''].filter(Boolean).join(', ');
+function addrRead(p) { const f = $('#wf'), g = k => (f.elements[p + '_' + k] ? f.elements[p + '_' + k].value.trim() : ''); return {cep: g('cep'), rua: g('rua'), num: g('num'), comp: g('comp'), bairro: g('bairro'), cidade: g('cidade'), uf: g('uf'), pais: g('pais') || 'Brasil'}; }
+function addrSetup(p) {
+  const f = $('#wf'), cep = f.elements[p + '_cep'], msg = $('#' + p + '_cepMsg'); if (!cep) return;
+  cep.oninput = async () => {
+    const d = cep.value.replace(/\D/g, '').slice(0, 8); cep.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d;
+    if (d.length !== 8 || (f.elements[p + '_pais'].value || 'Brasil').toLowerCase() !== 'brasil') return;
+    msg.textContent = 'Buscando o CEP…';
+    try {
+      const r = await (await fetch('https://viacep.com.br/ws/' + d + '/json/')).json();
+      if (r.erro) { msg.textContent = 'CEP não encontrado. Confira o número ou preencha manualmente.'; return; }
+      if (r.logradouro) f.elements[p + '_rua'].value = r.logradouro;
+      if (r.bairro) f.elements[p + '_bairro'].value = r.bairro;
+      f.elements[p + '_cidade'].value = r.localidade || ''; f.elements[p + '_uf'].value = r.uf || '';
+      msg.textContent = 'Endereço encontrado. Confira e preencha o número.'; f.elements[p + '_num'].focus();
+    } catch (e) { msg.textContent = 'Não foi possível consultar o CEP agora. Preencha manualmente.'; }
+  };
+}
 const WSTEPS = ['Clínica', 'Faturamento', 'Personalização', 'Equipe', 'Termos e plano'];
 function screenOnboarding() { document.body.classList.add('nologin'); wizard({cor: '#2d2f35', plano: 'mensal', equipe: [], email: S.me || ''}, false); }
 async function screenCfg() {
@@ -1314,14 +1346,15 @@ function wizard(d, edit) {
       <label class="f">WhatsApp *<input name="whats" value="${v('whats')}" inputmode="tel" required></label>
       <label class="f">Telefone fixo<input name="fone" value="${v('fone')}" inputmode="tel"></label>
       <label class="f">E-mail de contato<input name="email" type="email" value="${v('email')}"></label>
-      <label class="f" style="grid-column:1/-1">Endereço completo *<input name="end" value="${v('end')}" required></label>
+      ${addrHtml('c', d.endc)}
       <label class="f">Site<input name="site" value="${v('site')}"></label>
       <label class="f">Instagram<input name="insta" value="${v('insta')}"></label></div>`;
     if (step === 1) body = `<h2>Dados de faturamento</h2><p class="muted small">Usados para a cobrança e a nota fiscal. Nesta versão de teste nenhuma cobrança é feita.</p><div class="form">
       <label class="f" style="grid-column:1/-1">Razão social ou nome completo *<input name="f_razao" value="${fv('razao')}" required></label>
       <label class="f">CNPJ ou CPF *<input name="f_doc" value="${fv('doc')}" inputmode="numeric" required></label>
       <label class="f">Inscrição municipal<input name="f_im" value="${fv('im')}"></label>
-      <label class="f" style="grid-column:1/-1">Endereço de cobrança *<input name="f_end" value="${fv('end') || v('end')}" required></label>
+      <label class="ck" style="grid-column:1/-1"><input type="checkbox" id="fSame" ${d.fat.mesmo !== false ? 'checked' : ''}> O endereço de cobrança é o mesmo da clínica</label>
+      <div id="fAddr" style="grid-column:1/-1;${d.fat.mesmo !== false ? 'display:none' : ''}">${addrHtml('b', d.fat.endc)}</div>
       <label class="f">E-mail financeiro (recebe boletos e notas) *<input name="f_email" type="email" value="${fv('email') || v('email')}" required></label>
       <label class="f">Responsável financeiro<input name="f_resp" value="${fv('resp')}"></label></div>`;
     if (step === 2) body = `<h2>Personalização</h2><p class="muted small">A logo e a cor entram nos relatórios e no plano de exercícios. A roupa dos avatares muda para a cor escolhida.</p>
@@ -1355,15 +1388,21 @@ function wizard(d, edit) {
     if ($('#wNext')) $('#wNext').onclick = () => { if (collect()) { step++; draw(); } };
     if ($('#wSave')) $('#wSave').onclick = async () => { if (!collect()) return; try { await S.saveClin(d); toast('Dados da clínica salvos.'); } catch (e) { $('#wMsg').textContent = 'Não foi possível salvar: ' + e.message; } };
     if ($('#wFim')) $('#wFim').onclick = finish;
+    if (step === 0) addrSetup('c');
+    if (step === 1) { addrSetup('b'); $('#fSame').onchange = e => { $('#fAddr').style.display = e.target.checked ? 'none' : ''; }; }
     if (step === 2) setupStyle();
     if (step === 3) drawEq();
     if (step === 4) for (const b of app.querySelectorAll('[data-p]')) b.onclick = () => { d.plano = b.dataset.p; draw(); };
   };
   const collect = loose => {
     const f = $('#wf'); if (!f) return true;
-    for (const el of f.querySelectorAll('input[name]')) { if (el.name.startsWith('f_')) d.fat[el.name.slice(2)] = el.value.trim(); else d[el.name] = el.value.trim(); }
+    for (const el of f.querySelectorAll('input[name]')) { if (/^[cb]_/.test(el.name)) continue; if (el.name.startsWith('f_')) d.fat[el.name.slice(2)] = el.value.trim(); else d[el.name] = el.value.trim(); }
+    if (f.elements.c_cep) { d.endc = addrRead('c'); d.end = addrTxt(d.endc); }
+    if ($('#fSame')) { d.fat.mesmo = $('#fSame').checked; if (d.fat.mesmo) { d.fat.endc = d.endc; } else if (f.elements.b_cep) { d.fat.endc = addrRead('b'); } d.fat.end = addrTxt(d.fat.endc); }
     if (loose) return true;
-    const bad = [...f.querySelectorAll('input[required]')].find(el => !el.value.trim());
+    const bad = [...f.querySelectorAll('input[required],select[required]')].find(el => !el.value.trim() && el.offsetParent !== null);
+    const cepBad = [...f.querySelectorAll('input[name$="_cep"]')].find(el => el.offsetParent !== null && (f.elements[el.name.replace('_cep', '_pais')].value || 'Brasil').toLowerCase() === 'brasil' && el.value.replace(/\D/g, '').length !== 8);
+    if (!bad && cepBad) { $('#wMsg').textContent = 'CEP inválido: use 8 dígitos.'; cepBad.focus(); return false; }
     if (bad) { $('#wMsg').textContent = 'Preencha os campos com *.'; bad.focus(); return false; }
     $('#wMsg').textContent = ''; return true;
   };
