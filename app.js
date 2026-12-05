@@ -733,17 +733,14 @@ function screenEval() {
   if (vd && !vd.img) { $('#stage').innerHTML = '<div class="drop"><p>A foto desta vista foi arquivada no Google Drive.<br>As medidas continuam salvas, mas os pontos não podem ser ajustados.</p></div>'; $('#side').innerHTML = metricsTable(compute(state.view, vd, pacOf(ev)).M); return; }
   if (!vd) drawDrop(); else drawEditor();
 }
-function silhouette(kind) {
-  const lat = kind === 'lat';
-  return `<svg viewBox="0 0 120 170" aria-hidden="true" fill="none" stroke="#e8e6e2" stroke-width="2.5" stroke-linecap="round">
-   ${lat ? '<circle cx="62" cy="18" r="11"/><path d="M60 30 L58 80 L60 120 L62 160 M58 40 L64 75"/><path d="M50 162 H74"/>'
-         : '<circle cx="60" cy="18" r="11"/><path d="M60 30 V95 M40 40 H80 M40 40 L34 92 M80 40 L86 92 M50 95 H70 M50 95 L48 160 M70 95 L72 160"/>'}
-   <line x1="${lat ? 64 : 60}" y1="2" x2="${lat ? 64 : 60}" y2="168" stroke="#d4ad5c" stroke-dasharray="5 4" stroke-width="1.5"/></svg>`;
+function silhouette(kind, viewId) {
+  const src = {ant: 'boneco_frente.png', post: 'boneco_costas.png', latD: 'boneco_lado_d.png', latE: 'boneco_lado.png'}[viewId] || 'boneco_frente.png';
+  return `<div style="position:relative;height:230px;display:flex;justify-content:center" aria-hidden="true"><img src="${src}" alt="" style="height:230px;width:auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))"><span style="position:absolute;left:50%;top:-6px;bottom:-6px;border-left:1.5px dashed rgba(226,199,132,.85);z-index:1"></span></div>`;
 }
 function drawDrop() {
   const v = VBY[state.view];
-  $('#stage').innerHTML = `<div class="drop">${silhouette(v.kind)}<div><b>${v.name}</b><p style="margin:.3em 0 0;max-width:340px">${v.hint}</p></div>
-   <div class="row" style="justify-content:center"><label class="btn pri">Tirar foto<input type="file" accept="image/*" capture="environment" hidden id="fCam"></label><label class="btn" style="background:transparent;color:#fff">Escolher da galeria<input type="file" accept="image/*" hidden id="fGal"></label></div></div>`;
+  $('#stage').innerHTML = `<div class="drop">${silhouette(v.kind, v.id)}<div><b>${v.name}</b><p style="margin:.3em 0 0;max-width:340px">${v.hint}</p></div>
+   <div class="row" style="justify-content:center"><label class="btn gold">Tirar foto<input type="file" accept="image/*" capture="environment" hidden id="fCam"></label><label class="btn" style="background:transparent;color:#fff">Escolher da galeria<input type="file" accept="image/*" hidden id="fGal"></label></div></div>`;
   $('#side').innerHTML = `<h3>Como fotografar</h3><ul class="small" style="padding-left:18px;margin:0">
    <li>Câmera na altura do umbigo, a 2,5 a 3 m, celular na vertical e nivelado (de preferência em tripé).</li>
    <li>Corpo inteiro na foto, da cabeça aos pés, com um pouco de chão visível.</li>
@@ -1058,14 +1055,13 @@ function ring(v, col) {
 }
 function headFig(kg, mass) {
   const fac = kg / mass, ang = Math.min(60, Math.max(0, (fac - 1) / 4.45 * 60)), c = fac < 1.6 ? 'var(--ok)' : fac < 2.6 ? 'var(--amb)' : fac < 3.6 ? 'var(--org)' : 'var(--red)';
+  const k = 0.5, px = 70, py = 190, ix = px - 105 * k, iy = py - 300 * k, iw = 225 * k, ih = 309 * k;
+  const ex0 = ix + 138 * k, ey0 = iy + 108 * k, a = ang / DEG, ex = px + (ex0 - px) * Math.cos(a) - (ey0 - py) * Math.sin(a), ey = py + (ex0 - px) * Math.sin(a) + (ey0 - py) * Math.cos(a);
   return `<svg class="headfig" viewBox="0 0 300 200" role="img" aria-label="Peso efetivo da cabeça ${f1(kg)} quilos">
-   <line x1="70" y1="190" x2="70" y2="20" stroke="var(--blue)" stroke-dasharray="5 5" stroke-width="1.5"/>
-   <g transform="rotate(${ang} 70 150)">
-    <path d="M62 190 L62 120 Q60 100 70 96 L78 96 L78 190Z" fill="var(--soft)" stroke="currentColor" stroke-opacity=".35"/>
-    <path d="M70 100 C40 96 34 60 48 40 C62 18 100 16 112 40 C118 52 118 60 122 66 L128 76 L120 80 L120 90 C118 100 104 102 96 100 L90 112 L70 112Z" fill="var(--panel)" stroke="currentColor" stroke-width="2.5"/>
-    <circle cx="74" cy="66" r="4" fill="var(--red)"/>
-   </g>
-   <path d="M${70 + Math.sin(ang / DEG) * 60} 40 v48" stroke="${c}" stroke-width="4" marker-end="url(#ah)"/>
+   <line x1="${px}" y1="196" x2="${px}" y2="10" stroke="var(--gold)" stroke-dasharray="5 5" stroke-width="1.5"/>
+   <g transform="rotate(${ang} ${px} ${py})"><image href="boneco_cabeca.png" x="${ix}" y="${iy}" width="${iw}" height="${ih}"/></g>
+   <circle cx="${ex}" cy="${ey}" r="4" fill="var(--red)" stroke="#fff" stroke-width="1.5"/>
+   <path d="M${ex} ${Math.max(6, ey - 70)} v${Math.min(52, ey - 18)}" stroke="${c}" stroke-width="4" marker-end="url(#ah)"/>
    <defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="${c}"/></marker></defs>
    <text x="292" y="92" text-anchor="end" font-size="46" font-weight="700" fill="${c}">${f1(kg)}</text><text x="292" y="118" text-anchor="end" font-size="16" fill="currentColor">kg na cervical</text>
    <text x="292" y="142" text-anchor="end" font-size="14" fill="currentColor" opacity=".65">${f1(fac)}× o peso da cabeça</text></svg>`;
