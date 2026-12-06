@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PostureLab · Avaliação postural por foto</title>
+<meta name="description" content="Avaliação postural por foto com inteligência artificial, em português. Peso da cabeça, escore postural, reavaliação comparativa e relatório em PDF com a marca da sua clínica.">
+<meta name="theme-color" content="#123B4A">
+<meta property="og:title" content="PostureLab · Avaliação postural por foto">
+<meta property="og:description" content="Avaliação postural por foto com IA. Relatórios com a marca da sua clínica.">
+<meta property="og:image" content="poster-pt.jpg">
+<link rel="icon" type="image/png" href="assets/favicon.png?v=2"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* IDENTIDADE 2026-12: clara, minimalista e clínica.
+   COR: grafite #123B4A sobre branco gelo #f3f7f8, cinza-azulado #c6cdd6 nas linhas e formas suaves, vermelho só para desvios.
+   TIPO: Montserrat (títulos e marca, POSTURE em negrito e LAB fino), Inter no texto.
+   FORMAS: onda lateral suave, linha vertical fina e arco de círculo, como na identidade. */
+:root{--ink:#123B4A;--ink2:#1b4c5d;--bg:#f3f7f8;--paper:#ffffff;--text:#123B4A;--mute:#56707a;--mute2:#9aa2ae;--line:#d9e7ea;--slate:#c6cdd6;--slateD:#8b95a3;--g1:#21B6A8;--g2:#39D9F2;--gold:linear-gradient(100deg,#21B6A8,#39D9F2 50%,#21B6A8);--red:#c1121f}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Montserrat,Inter,sans-serif;font-weight:600;line-height:1.15;text-wrap:balance;margin:0 0 .5em;letter-spacing:-.005em}
+h1{font-size:clamp(32px,4vw,48px);font-weight:700}
+h2{font-size:clamp(27px,3.4vw,38px)}
+h3{font-size:19px}
+p{margin:0 0 1em}
+a{color:inherit}
+.wrap{max-width:1200px;margin:0 auto;padding:0 max(5vw,18px)}
+.band{padding:clamp(56px,8vw,112px) 0;position:relative}
+.soft{background:#e8f2f3}
+.dark{background:var(--ink);color:#f3f7f8}
+.dark .muted{color:#b5bcc6}
+.muted{color:var(--mute)}
+.eyebrow{display:inline-block;font:500 13px Montserrat,Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--slateD);margin-bottom:18px}
+.rule{display:block;width:64px;height:2px;background:var(--gold);margin:0 0 20px}
+
+.lab{font-weight:300}
+/* marca */
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;margin-right:auto;color:var(--ink)}
+.brand img{height:36px;width:auto;display:block}
+.wm{font:700 17px Montserrat,Inter,sans-serif;letter-spacing:.24em;white-space:nowrap}
+.wm .lab{font-weight:300}
+/* nav */
+nav.top{position:sticky;top:0;z-index:20;background:rgba(244,245,247,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:22px;min-height:68px}
+.links{display:flex;gap:24px}.links a{text-decoration:none;font-size:15px;color:var(--mute)}.links a:hover{color:var(--ink)}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:#fff;cursor:pointer;font:600 12px Inter,sans-serif;min-height:36px;align-items:center;color:var(--mute2)}
+.lang span{padding:5px 10px;border-radius:999px}.lang span.on{background:var(--ink);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:12px 26px;border-radius:999px;font:600 16px/1.2 Inter,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap;border:0;background:#B8E34B;color:#0f2f3b;box-shadow:0 10px 24px -14px rgba(110,150,20,.8);transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-1px);background:#c6ec63}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid #b9c0ca;box-shadow:none}
+.btn.light{background:#fff;color:var(--ink)}
+.btn.wa{background:#1f8f4e;color:#fff;box-shadow:none}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.lang:focus-visible{outline:3px solid var(--slateD);outline-offset:3px}
+/* formas decorativas */
+.deco{position:absolute;pointer-events:none;z-index:0}
+.hero-band{position:relative;overflow:hidden;background:linear-gradient(180deg,#f6fafa,#e8f2f3)}
+.hero-band .wave{left:0;top:0;height:100%;width:min(26vw,320px)}
+.hero-band .vline{left:max(3vw,14px);top:0;bottom:0;width:1px;background:linear-gradient(180deg,rgba(33,182,168,0),#21B6A8 30%,#21B6A8 70%,rgba(33,182,168,0))}
+.hero-band .arc{right:-180px;bottom:-260px;width:520px;height:520px;border:1.5px solid #39D9F2;border-radius:50%;opacity:.8}
+.hero{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(30px,4vw,60px);align-items:center;padding-top:clamp(48px,7vw,96px);padding-bottom:clamp(40px,5vw,64px)}
+.hero .lead{font-size:clamp(18px,1.5vw,20px);color:var(--mute);max-width:34em}
+.ctas{display:flex;gap:12px;flex-wrap:wrap;margin:28px 0 16px}
+.device{position:relative;border-radius:22px;padding:10px;background:#fff;box-shadow:0 40px 80px -36px rgba(18,59,74,.45),0 0 0 1px var(--line)}
+.device video{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;background:#e8f2f3}
+.device .full{position:absolute;right:22px;bottom:22px;background:rgba(255,255,255,.9);color:var(--ink);border:1px solid var(--line);border-radius:999px;font:600 13px Inter,sans-serif;padding:8px 14px;cursor:pointer;min-height:36px}
+.facts{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #9fdcd5}
+.facts div{padding:26px 22px;border-left:1px solid var(--line)}.facts div:first-child{border-left:0}
+.facts b{display:block;font:700 clamp(26px,2.8vw,34px)/1.1 Montserrat,Inter,sans-serif;color:var(--ink)}
+.facts span{font-size:15px;color:var(--mute)}
+/* vistas */
+.vistas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:34px 0 0}
+.vistas figure{margin:0;background:linear-gradient(180deg,#e6e9ee,#d9dee5);border-radius:18px;padding:22px 10px 14px;text-align:center;position:relative;overflow:hidden}
+.vistas figure:after{content:"";position:absolute;left:50%;top:14px;bottom:44px;border-left:1.5px dashed rgba(33,182,168,.6)}
+.vistas img{position:relative;z-index:1;height:clamp(150px,24vw,280px);width:auto;max-width:100%;object-fit:contain;filter:drop-shadow(0 12px 16px rgba(18,59,74,.28))}
+.vistas figcaption{position:relative;z-index:1;margin-top:10px;font:600 14px Montserrat,Inter,sans-serif;color:var(--ink);letter-spacing:.04em}
+/* passos */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:0;margin:28px 0 0;list-style:none}
+.steps li{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:28px 26px}
+.steps .n{font:300 40px/1 Montserrat,Inter,sans-serif;color:var(--g1);display:block;margin-bottom:14px}
+.steps p{color:var(--mute);margin:0}
+/* recursos */
+.feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:36px}
+.feat div{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:26px 24px;position:relative;overflow:hidden}.feat div::before{content:"";position:absolute;left:24px;right:24px;top:0;height:2px;background:var(--gold);opacity:.75}
+.feat svg{width:30px;height:30px;color:var(--ink);margin-bottom:12px}
+.feat p{margin:0;color:var(--mute);font-size:16px}
+/* origem */
+.origin{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:48px;align-items:center}
+.quote{font:500 clamp(21px,2.2vw,28px)/1.45 Montserrat,Inter,sans-serif;border-left:2px solid var(--g1);padding-left:24px;margin:0;color:var(--ink)}
+/* preço */
+.price{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center}
+.pcard{border-radius:24px;padding:36px;background:var(--ink);color:#f3f7f8;box-shadow:0 30px 60px -30px rgba(18,59,74,.6);position:relative;overflow:hidden}
+.pcard{box-shadow:0 30px 60px -30px rgba(18,59,74,.6),inset 0 0 0 1px rgba(57,217,242,.35)}.pcard:after{content:"";position:absolute;right:-90px;top:-90px;width:240px;height:240px;border:1.5px solid rgba(57,217,242,.35);border-radius:50%}
+.pcard .val{font:700 clamp(50px,6vw,64px)/1 Montserrat,Inter,sans-serif}
+.pcard .val small{font:500 18px Inter,sans-serif;color:#b5bcc6}
+.pcard ul{padding:0;margin:22px 0 28px;list-style:none}
+.pcard li{padding:9px 0 9px 30px;border-bottom:1px solid rgba(255,255,255,.12);position:relative;font-size:16px}
+.pcard li::before{content:"";position:absolute;left:4px;top:17px;width:11px;height:6px;border-left:2px solid var(--g2);border-bottom:2px solid var(--g2);transform:rotate(-45deg)}
+.pcard .btn{background:#fff;color:var(--ink)}
+/* faq */
+.faq details{border-bottom:1px solid var(--line);padding:18px 0}
+.faq summary{cursor:pointer;font:600 18px Montserrat,Inter,sans-serif;list-style:none;display:flex;justify-content:space-between;gap:16px;min-height:28px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";color:var(--g1);font-size:26px;line-height:1;font-weight:300}
+.faq details[open] summary::after{content:"–"}
+.faq p{margin:10px 0 0;color:var(--mute)}
+/* formulário */
+.formgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:52px;align-items:start}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:28px}
+label{display:grid;gap:6px;font-size:14px;color:#b5bcc6}
+.full{grid-column:1/-1}
+input,select{font:16px Inter,sans-serif;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);border-radius:12px;min-height:48px;padding:10px 14px;width:100%}
+select option{color:#111}
+.ck{display:flex;gap:10px;align-items:flex-start;color:#d9dde3;font-size:14px}
+.ck input{width:20px;height:20px;min-height:0;margin-top:2px;flex:none;accent-color:#fff}
+form .btn{background:#fff;color:var(--ink)}
+#msg{grid-column:1/-1;margin:0;font-size:15px;min-height:22px;color:#d9dde3}
+#msg a{color:#fff}
+footer{background:#0d2c38;color:#9aa2ae;padding:34px 0;font-size:14px;border-top:2px solid #21B6A8}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+footer a{color:#fff}
+footer .brand{color:#fff;margin:0}footer .brand img{height:26px}footer .wm{font-size:13px}
+@media(max-width:900px){.hero,.origin,.price,.formgrid{grid-template-columns:minmax(0,1fr)}.steps,.feat{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts div:nth-child(3){border-left:0}.facts div:nth-child(n+3){border-top:1px solid var(--line)}.links{display:none}.hero-band .wave,.hero-band .vline{display:none}}
+@media(max-width:560px){form{grid-template-columns:minmax(0,1fr)}nav.top .wrap{gap:10px}.wm{font-size:13px;letter-spacing:.14em}.brand img{height:30px}.brand{gap:8px}nav.top .btn{padding:8px 14px;min-height:42px;font-size:14px}.ctas .btn{white-space:normal;text-align:center}}
+@media(max-width:700px){.vistas{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+.plans{display:inline-flex;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px;margin-bottom:22px;position:relative;z-index:1}.plans button{border:0;background:transparent;color:#b5bcc6;font:600 14px Inter,sans-serif;padding:8px 16px;border-radius:999px;cursor:pointer;min-height:38px}.plans button.on{background:linear-gradient(100deg,#21B6A8,#39D9F2 50%,#21B6A8);color:#123B4A}.plans .off{font-size:11px;font-weight:700;margin-left:6px;color:inherit;opacity:.85}.pnote{font-size:14px;color:#39D9F2;margin:10px 0 0;min-height:21px}
+
+/* identidade 2026-12-06: azul petróleo 60, turquesa 30, verde-lima 10; ciano e azul elétrico só em tecnologia */
+.vistas figure{background:radial-gradient(120% 90% at 50% 15%,#16495a,#0b2a36 70%)!important;border:1px solid rgba(57,217,242,.25)}
+.vistas figure:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(57,217,242,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(57,217,242,.08) 1px,transparent 1px);background-size:22px 22px;pointer-events:none}
+.vistas figure:after{border-left-color:rgba(57,217,242,.7)!important}
+.vistas img{filter:grayscale(1) sepia(1) hue-rotate(140deg) saturate(2.6) drop-shadow(0 0 14px rgba(57,217,242,.45))!important}
+.vistas figcaption{color:#e6f2f4!important}
+.steps .n{color:#21B6A8!important}
+.pcard li::before{border-color:#B8E34B!important}
+.pcard .btn,form .btn{background:#B8E34B!important;color:#0f2f3b!important}
+.plans button.on{background:#B8E34B!important;color:#0f2f3b!important}
+.lang span.on{background:#123B4A}
+.eyebrow{color:#178f84}
+nav.top .btn{background:#B8E34B;color:#0f2f3b}
+
+nav.top{background:rgba(18,59,74,.96)!important;border-bottom:1px solid rgba(57,217,242,.18)!important}
+nav.top .brand{color:#fff}nav.top .links a{color:#cfe3e8}nav.top .links a:hover{color:#39D9F2}
+nav.top .lang{background:transparent;border-color:rgba(57,217,242,.3);color:#9fc0c8}nav.top .lang span.on{background:#21B6A8;color:#0f2f3b}
+.hero-band{background:radial-gradient(110% 90% at 75% 20%,#1a5568 0%,#123B4A 45%,#0b2a36 100%)!important;color:#e6f2f4}
+.hero-band:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(57,217,242,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(57,217,242,.05) 1px,transparent 1px);background-size:40px 40px;pointer-events:none}
+.hero-band h1{color:#fff}.hero-band .lead{color:#b9d2d9!important}.hero-band .eyebrow{color:#39D9F2}.hero-band .muted{color:#9fc0c8!important}
+.hero-band .wave path{fill:rgba(57,217,242,.07)!important}.hero-band .arc{border-color:rgba(57,217,242,.35)!important}
+.hero-band .btn.ghost{color:#fff;border-color:rgba(255,255,255,.45)}
+.hero-band .device{background:#0b2a36;box-shadow:0 40px 80px -30px rgba(0,0,0,.6),0 0 0 1px rgba(57,217,242,.3)}
+.hero-band .facts{border-top-color:rgba(57,217,242,.25)!important}.hero-band .facts div{border-left-color:rgba(57,217,242,.18)!important}.hero-band .facts b{color:#fff}.hero-band .facts span{color:#9fc0c8}
+.hero-band .facts div:first-child b{color:#B8E34B}
+
+/* logo em movimento */
+.brand svg.lmark{height:36px;width:auto;display:block;overflow:visible}
+.lmark path{fill:#fff}.lmark .pc{transform-box:fill-box;transform-origin:50% 50%}
+@media(max-width:560px){.brand svg.lmark{height:30px}}
+.lm-on .lmark .hd{animation:lmHd .7s ease-out both}
+.lm-on .lmark .up{animation:lmUp 1.5s cubic-bezier(.16,.84,.24,1) .25s both}
+.lm-on .lmark .lo{animation:lmLo 1.5s cubic-bezier(.16,.84,.24,1) .42s both}
+.lm-on .lmark{animation:lmGlow 1.1s ease-out 1.7s both}
+.lm-on .brand .wm{animation:lmWm .9s cubic-bezier(.16,.84,.24,1) 1.9s both}
+@keyframes lmHd{0%{opacity:0;transform:translateY(-60px) scale(.4)}70%{opacity:1;transform:translateY(6px) scale(1.08)}100%{opacity:1;transform:none}}
+@keyframes lmUp{0%{opacity:0;transform:translate(-520px,-300px) rotate(-42deg) scale(3.4)}25%{opacity:1}86%{transform:translate(4px,2px) rotate(2deg) scale(1.02)}100%{opacity:1;transform:none}}
+@keyframes lmLo{0%{opacity:0;transform:translate(480px,320px) rotate(38deg) scale(3.4)}25%{opacity:1}86%{transform:translate(-4px,-2px) rotate(-2deg) scale(1.02)}100%{opacity:1;transform:none}}
+@keyframes lmGlow{0%{filter:drop-shadow(0 0 0 rgba(57,217,242,0))}40%{filter:drop-shadow(0 0 10px rgba(57,217,242,.95))}100%{filter:drop-shadow(0 0 0 rgba(57,217,242,0))}}
+@keyframes lmWm{0%{opacity:0;letter-spacing:.6em;filter:blur(4px)}100%{opacity:1;filter:none}}
+@media (prefers-reduced-motion:reduce){.lm-on .lmark,.lm-on .lmark .pc,.lm-on .brand .wm{animation:none!important}}
+
+/* exercicios */
+.exs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(30px,4vw,64px);align-items:center}
+#exercicios .eyebrow{display:inline-block;background:#B8E34B;color:#0f2f3b;font:700 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:12px}
+.exl{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:12px}
+.exl li{position:relative;padding-left:30px;color:var(--text);line-height:1.5}
+.exl li:before{content:"";position:absolute;left:0;top:3px;width:18px;height:18px;border-radius:50%;background:#21B6A8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/12px no-repeat}
+.exn{margin-top:20px;font-size:14px;color:var(--mute);border-left:3px solid #21B6A8;padding-left:12px}
+.excard{background:#fff;border-radius:18px;box-shadow:0 30px 60px -30px rgba(18,59,74,.35),0 0 0 1px var(--line);overflow:hidden}
+.exh{display:flex;justify-content:space-between;align-items:center;background:#123B4A;color:#fff;padding:16px 20px;border-bottom:3px solid #21B6A8}
+.exh b{font:700 16px Montserrat,Inter,sans-serif}.exh span{font-size:12px;color:#9fc0c8}
+.exr{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line)}
+.exr img{width:96px;height:72px;object-fit:cover;border-radius:10px;background:#eef5f6}
+.exr em{display:block;font-style:normal;font-size:12px;font-weight:600;color:#178f84;text-transform:uppercase;letter-spacing:.04em}
+.exr b{display:block;font:600 16px Montserrat,Inter,sans-serif;color:#123B4A;margin:2px 0}
+.exr span{font-size:14px;color:var(--mute)}
+.exf{display:flex;justify-content:space-between;gap:10px;padding:14px 20px}
+.exf span{font:600 14px Inter,sans-serif;padding:9px 14px;border-radius:999px;border:1px solid #21B6A8;color:#178f84}
+.exf span:last-child{background:#B8E34B;border-color:#B8E34B;color:#0f2f3b}
+@media(max-width:900px){.exs{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.exr{grid-template-columns:72px minmax(0,1fr)}.exr img{width:72px;height:56px}}
+</style>
+</head>
+<body>
+<nav class="top lm-on"><div class="wrap">
+  <a class="brand" href="#" aria-label="PostureLab"><svg class="lmark" viewBox="0 0 143 418" width="13" height="38" aria-hidden="true"><path class="pc hd" d="M79.50 4.25 L69.75 6.00 L59.00 10.75 L52.75 15.25 L46.50 21.50 L41.75 28.25 L39.50 33.00 L37.50 38.75 L35.50 47.75 L35.50 56.25 L36.50 59.25 L37.50 65.50 L38.25 66.50 L39.50 71.00 L41.75 75.25 L46.50 82.25 L49.75 86.00 L55.50 91.25 L64.75 96.25 L73.25 99.25 L79.25 100.25 L89.00 100.25 L98.50 98.25 L101.50 96.75 L104.25 96.25 L105.50 95.25 L110.25 93.25 L117.25 88.00 L122.75 82.00 L127.00 76.25 L130.25 70.00 L130.50 68.00 L131.75 65.25 L132.00 62.50 L133.25 58.00 L133.25 48.00 L131.25 37.50 L130.25 34.50 L127.25 28.50 L122.25 21.50 L119.25 18.25 L114.00 13.75 L109.25 10.50 L104.25 8.00 L98.25 6.00 L95.00 5.75 L90.25 4.50Z"/><path class="pc up" d="M142.75 121.25 L76.75 121.25 L64.25 122.50 L58.50 123.75 L46.00 128.50 L39.75 131.75 L33.75 135.75 L25.50 142.50 L16.00 154.50 L15.50 156.00 L13.00 159.50 L8.50 169.50 L6.50 178.00 L5.50 180.50 L5.50 183.00 L4.50 188.25 L4.00 210.25 L4.00 299.50 L4.75 310.00 L6.25 310.00 L15.75 304.00 L28.50 297.25 L32.75 294.25 L37.75 292.00 L43.50 288.25 L55.50 281.50 L61.25 279.00 L69.25 274.25 L71.75 272.25 L79.00 268.75 L80.75 267.25 L111.75 249.25 L121.75 242.75 L127.00 238.50 L131.25 234.25 L138.25 226.00 L141.00 222.00 L142.00 219.75 L142.75 219.25Z"/><path class="pc lo" d="M90.25 282.25 L88.50 282.25 L80.50 286.50 L66.00 295.50 L56.00 300.75 L53.75 302.50 L49.75 304.50 L49.25 305.25 L29.25 316.50 L26.75 317.50 L21.25 321.25 L4.75 330.50 L4.25 332.00 L4.50 341.75 L4.00 359.25 L4.00 398.25 L4.50 417.75 L52.00 417.75 L60.00 413.25 L71.50 404.25 L76.25 399.25 L81.25 392.25 L84.25 386.50 L86.25 380.75 L87.25 379.25 L87.50 377.00 L89.00 373.25 L89.25 369.25 L90.50 362.50 L90.75 296.25Z"/></svg><span class="wm">POSTURE<span class="lab">LAB</span></span></a>
+  <div class="links"><a href="#como" data-i18n="nav_how">Como funciona</a><a href="#recursos" data-i18n="nav_feat">Recursos</a><a href="#exercicios" data-i18n="nav_ex">Exercícios</a><a href="#preco" data-i18n="nav_price">Preço</a><a href="#perguntas" data-i18n="nav_faq">Perguntas</a></div>
+  <button class="lang" id="lang" type="button" aria-label="Mudar idioma / Change language"><span data-l="pt">PT</span><span data-l="en">EN</span></button>
+  <a class="btn" href="#teste" data-i18n="nav_cta">Testar grátis</a>
+</div></nav>
+
+<header class="hero-band"><svg class="deco wave" viewBox="0 0 320 1000" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 L0 1000 L120 1000 C40 860 40 760 110 620 C190 470 200 380 120 240 C70 150 40 80 30 0 Z" fill="#dfe3e9"/></svg><span class="deco vline" aria-hidden="true"></span><span class="deco arc" aria-hidden="true"></span>
+  <div class="wrap hero">
+    <div>
+      <span class="eyebrow" data-i18n="tag">Tecnologia aplicada à postura humana</span>
+      <h1 data-i18n="h1">Avaliação postural por foto, com a precisão que a sua clínica merece.</h1>
+      <p class="lead" data-i18n="lead">Fotografe o paciente, a IA marca os pontos anatômicos e você ajusta com precisão. Em minutos, a sua clínica entrega desvios, ângulo craniovertebral, peso efetivo da cabeça e um relatório em PDF com a sua marca.</p>
+      <div class="ctas"><a class="btn" href="#teste" data-i18n="cta1">Quero testar 7 dias grátis</a><a class="btn ghost" href="#video" id="watch" data-i18n="cta_v">Ver como funciona</a></div>
+      <p class="muted" style="font-size:15px" data-i18n="heronote">Funciona no celular, tablet ou computador, direto no navegador. Sem instalar nada.</p>
+    </div>
+    <div class="device" id="video">
+      <video id="vid" autoplay muted loop playsinline preload="metadata" poster="poster-pt.jpg" aria-label="Animação mostrando como funciona a avaliação"><source src="demo-pt.mp4" type="video/mp4"></video>
+      <button class="full" id="fullBtn" type="button" data-i18n="v_full">Tela cheia</button>
+    </div>
+  </div>
+  <div class="wrap"><div class="facts"><div data-i18n="f1"><b>4 vistas</b><span>anterior, posterior e as duas laterais</span></div><div data-i18n="f2"><b>Segundos</b><span>para a IA marcar os pontos anatômicos</span></div><div data-i18n="f3"><b>3 modelos</b><span>de peso efetivo da cabeça</span></div><div data-i18n="f4"><b>PDF</b><span>com a logo e os dados da sua clínica</span></div></div></div>
+  <div style="height:clamp(40px,5vw,64px)"></div>
+</header>
+
+<section class="band" id="como"><div class="wrap">
+  <span class="rule"></span>
+  <h2 data-i18n="how_t">Do clique ao relatório em três passos</h2>
+  <p class="muted" style="max-width:42em" data-i18n="how_s">Sem marcadores no corpo e sem equipamento caro: um celular, um fundo liso e, de preferência, um tripé.</p>
+  <div class="vistas">
+    <figure><img src="assets/boneco_frente.png" alt="Modelo de corpo em vista anterior" loading="lazy"><figcaption data-i18n="vw1">Anterior</figcaption></figure>
+    <figure><img src="assets/boneco_costas.png" alt="Modelo de corpo em vista posterior" loading="lazy"><figcaption data-i18n="vw2">Posterior</figcaption></figure>
+    <figure><img src="assets/boneco_lado_d.png" alt="Modelo de corpo em vista lateral direita" loading="lazy"><figcaption data-i18n="vw3">Lateral direita</figcaption></figure>
+    <figure><img src="assets/boneco_lado.png" alt="Modelo de corpo em vista lateral esquerda" loading="lazy"><figcaption data-i18n="vw4">Lateral esquerda</figcaption></figure>
+  </div>
+  <ol class="steps">
+    <li><span class="n">01</span><h3 data-i18n="s1h">Fotografe</h3><p data-i18n="s1p">Quatro fotos do paciente: de frente, de costas e dos dois lados. Pode ser direto pela câmera do app ou da galeria.</p></li>
+    <li><span class="n">02</span><h3 data-i18n="s2h">Confira os pontos</h3><p data-i18n="s2p">A IA marca orelha, ombros, quadril, joelhos e tornozelos. Você arrasta para ajustar, com lupa, e palpa C7 para um ângulo mais preciso.</p></li>
+    <li><span class="n">03</span><h3 data-i18n="s3h">Entregue o resultado</h3><p data-i18n="s3p">Desvios em graus e centímetros, escore por região e o peso que a cabeça impõe à cervical, em um PDF claro para o paciente.</p></li>
+  </ol>
+</div></section>
+
+<section class="band" id="recursos" style="padding-top:0"><div class="wrap">
+  <span class="rule"></span>
+  <h2 data-i18n="feat_t">Tudo o que a avaliação precisa, em um lugar só</h2>
+  <div class="feat">
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><h3 data-i18n="ft1h">IA com ajuste fino</h3><p data-i18n="ft1p">Pontos marcados automaticamente e ajuste manual com lupa, por toque ou pelas setas do teclado.</p></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h16M7 20V10M12 20V4M17 20v-7"/></svg><h3 data-i18n="ft2h">Peso da cabeça</h3><p data-i18n="ft2p">Modelo angular (Hansraj), por translação (Kapandji) e torque em C7, a partir do peso do paciente.</p></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><h3 data-i18n="ft3h">Escore de 0 a 100</h3><p data-i18n="ft3p">Nota geral e por região: cabeça e cervical, ombros e tronco, pelve e membros inferiores.</p></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h7v12H3zM14 6h7v12h-7z"/></svg><h3 data-i18n="ft4h">Reavaliação comparativa</h3><p data-i18n="ft4p">Antes e depois lado a lado, medida por medida, com PDF da reavaliação para mostrar a evolução ao paciente.</p></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg><h3 data-i18n="ft5h">Relatório com sua marca</h3><p data-i18n="ft5p">PDF com a logo, o endereço e os contatos da clínica, pronto para enviar por WhatsApp ou imprimir.</p></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h3 data-i18n="ft6h">LGPD desde o início</h3><p data-i18n="ft6p">Consentimento registrado, rosto oculto nos relatórios, registro de acessos, exportação e exclusão de dados.</p></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><h3 data-i18n="ft7h">Qualquer aparelho</h3><p data-i18n="ft7p">Celular, tablet ou computador, pelo navegador. A equipe acessa os mesmos pacientes com login individual.</p></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg><h3 data-i18n="ft8h">Histórico e evolução</h3><p data-i18n="ft8p">Gráfico de evolução do escore e do peso da cabeça a cada reavaliação do paciente.</p></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg><h3 data-i18n="ft9h">Seus dados, sua cópia</h3><p data-i18n="ft9p">Backup completo com um toque e arquivamento de fotos antigas no Google Drive da clínica.</p></div>
+  </div>
+</div></section>
+
+
+<section class="band soft" id="exercicios"><div class="wrap exs">
+  <div>
+    <span class="rule"></span>
+    <span class="eyebrow" data-i18n="ex_new">Novo</span>
+    <h2 data-i18n="ex_t">Exercícios sugeridos para cada achado postural</h2>
+    <p class="muted" data-i18n="ex_p">Ao terminar a avaliação, o PostureLab sugere exercícios de alongamento, fortalecimento e mobilidade de acordo com os desvios encontrados. Você revisa, ajusta e entrega ao paciente um plano ilustrado junto com o relatório.</p>
+    <ul class="exl" data-i18n="ex_l"><li><b>Sugestão automática</b> a partir dos achados, em ordem de prioridade</li><li><b>Você decide:</b> adicione, remova, reordene e ajuste séries, repetições e frequência</li><li><b>Biblioteca de exercícios</b> e a opção de cadastrar os seus</li><li><b>Ilustrações</b> com avatar masculino ou feminino, na cor da sua clínica</li><li><b>Plano em PDF</b> com a sua marca, pronto para enviar por WhatsApp</li></ul>
+    <p class="exn" data-i18n="ex_n">As sugestões são um apoio. A prescrição final é sempre do profissional responsável.</p>
+  </div>
+  <div class="excard" aria-label="Exemplo de plano de exercícios">
+    <div class="exh"><b data-i18n="ex_ch">Plano de exercícios</b><span data-i18n="ex_cs">Exemplo ilustrativo</span></div>
+    <div class="exr"><img src="assets/ex/retracao_m.jpg" alt="Ilustração do exercício de retração cervical" loading="lazy"><div><em data-i18n="ex_a1">Cabeça anteriorizada</em><b data-i18n="ex_e1">Retração cervical</b><span data-i18n="ex_d1">3 x 10 repetições · diário</span></div></div>
+    <div class="exr"><img src="assets/ex/peitoral_f.jpg" alt="Ilustração do alongamento de peitoral na parede" loading="lazy"><div><em data-i18n="ex_a2">Ombros protrusos</em><b data-i18n="ex_e2">Alongamento de peitoral</b><span data-i18n="ex_d2">3 x 30 segundos · diário</span></div></div>
+    <div class="exr"><img src="assets/ex/remada_m.jpg" alt="Ilustração da remada com elástico" loading="lazy"><div><em data-i18n="ex_a3">Ombros protrusos</em><b data-i18n="ex_e3">Remada com elástico</b><span data-i18n="ex_d3">3 x 12 repetições · 3x por semana</span></div></div>
+    <div class="exr"><img src="assets/ex/ponte_f.jpg" alt="Ilustração da ponte de glúteo" loading="lazy"><div><em data-i18n="ex_a4">Anteversão pélvica</em><b data-i18n="ex_e4">Ponte de glúteo</b><span data-i18n="ex_d4">3 x 12 repetições · 3x por semana</span></div></div>
+    <div class="exf"><span data-i18n="ex_f1">+ Adicionar exercício</span><span data-i18n="ex_f2">Gerar PDF</span></div>
+  </div>
+</div></section>
+
+<section class="band soft"><div class="wrap origin">
+  <div><span class="rule"></span><h2 data-i18n="or_t">Criado dentro de uma clínica, para a rotina de clínica</h2><p class="muted" data-i18n="or_p">O PostureLab nasceu na ArtColuna Clínica de Quiropraxia, em São José dos Pinhais (PR), que já realizou mais de 14.000 atendimentos. Cada tela foi pensada para o dia a dia de quem avalia, reavalia e precisa mostrar resultados ao paciente.</p></div>
+  <blockquote class="quote" data-i18n="quote">Feito no Brasil, em português, com a LGPD pensada desde o primeiro dia.</blockquote>
+</div></section>
+
+<section class="band" id="preco"><div class="wrap price">
+  <div><span class="rule"></span><h2 data-i18n="pr_t">Um plano, tudo incluído</h2><p class="muted" data-i18n="pr_p">Sem limite de avaliações e sem cobrança por relatório. Teste por 7 dias sem custo e cancele quando quiser.</p><p class="muted" style="font-size:15px" data-i18n="pr_y">Plano anual: 12 meses pelo preço de 10.</p></div>
+  <div class="pcard"><div class="plans" role="group"><button type="button" class="on" data-plan="m"><span data-i18n="pl_m">Mensal</span></button><button type="button" data-plan="a"><span data-i18n="pl_a">Anual</span><span class="off" data-i18n="pl_off">2 meses grátis</span></button></div><div class="val" id="pval" data-i18n="pr_v">R$ 99<small>/mês por clínica</small></div><p class="pnote" id="pnote"></p>
+    <ul data-i18n="pr_l"><li>Avaliações e relatórios ilimitados</li><li>Equipe com login individual</li><li>Reavaliação comparativa em PDF</li><li>Plano de exercícios sugerido</li><li>Logo da clínica nos relatórios</li><li>Dados em servidor no Brasil</li><li>Suporte por WhatsApp</li></ul>
+    <a class="btn" href="#teste" style="width:100%" data-i18n="pr_cta">Começar 7 dias grátis</a></div>
+</div></section>
+
+<section class="band" id="perguntas" style="padding-top:0"><div class="wrap faq" style="max-width:880px">
+  <span class="rule"></span>
+  <h2 data-i18n="faq_t">Perguntas frequentes</h2>
+  <details><summary data-i18n="q1s">Preciso instalar algum aplicativo?</summary><p data-i18n="q1p">Não. O PostureLab funciona no navegador do celular, tablet ou computador. Se preferir, adicione um atalho na tela de início e ele abre como um aplicativo.</p></details>
+  <details><summary data-i18n="q2s">Que equipamento eu preciso?</summary><p data-i18n="q2p">Um celular com câmera, um fundo liso e, de preferência, um tripé. Recomendamos a câmera na altura do umbigo, a cerca de 2,5 a 3 metros do paciente.</p></details>
+  <details><summary data-i18n="q3s">Onde ficam os dados dos pacientes?</summary><p data-i18n="q3p">Em um banco de dados com servidor em São Paulo, separado por clínica e acessível apenas com login da sua equipe. Você pode exportar ou excluir os dados de um paciente quando ele pedir.</p></details>
+  <details><summary data-i18n="q4s">Como é calculado o peso da cabeça?</summary><p data-i18n="q4p">A partir do ângulo craniovertebral e da projeção da cabeça à frente do ombro, usando modelos publicados na literatura (Hansraj e Kapandji) e a massa estimada da cabeça pelo peso do paciente.</p></details>
+  <details><summary data-i18n="q5s">Posso usar a logo da minha clínica?</summary><p data-i18n="q5p">Sim. Os relatórios em PDF saem com a logo, o endereço e os contatos da sua clínica.</p></details>
+  <details><summary data-i18n="q6s">A avaliação substitui o exame clínico?</summary><p data-i18n="q6p">Não. O PostureLab é uma ferramenta de triagem e acompanhamento postural por fotogrametria e complementa a avaliação do profissional.</p></details>
+  <details><summary data-i18n="q8s">Como funcionam os exercícios sugeridos?</summary><p data-i18n="q8p">A partir dos achados da avaliação, o PostureLab sugere exercícios da biblioteca em ordem de prioridade. O profissional revisa, adiciona, remove e ajusta as doses antes de entregar o plano ao paciente. As sugestões são um apoio e não substituem a prescrição profissional.</p></details>
+  <details><summary data-i18n="q7s">Tem fidelidade?</summary><p data-i18n="q7p">Não. Você pode cancelar quando quiser e exportar os seus dados antes de sair.</p></details>
+</div></section>
+
+<section class="band dark" id="teste"><div class="wrap formgrid">
+  <div><span class="rule"></span><h2 data-i18n="fm_t">Teste grátis por 7 dias</h2><p class="muted" data-i18n="fm_p">Estamos liberando o acesso aos poucos para garantir um bom acompanhamento. Deixe seus dados e entraremos em contato para ativar a sua clínica.</p>
+    <p><a class="btn wa" id="waForm" href="#" data-i18n="fm_wa">Prefiro falar no WhatsApp</a></p></div>
+  <form id="f" novalidate>
+    <label class="full"><span data-i18n="l_nome">Seu nome</span><input name="nome" required maxlength="120" autocomplete="name"></label>
+    <label><span data-i18n="l_clin">Clínica</span><input name="clinica" maxlength="160" autocomplete="organization"></label>
+    <label><span data-i18n="l_cid">Cidade / UF</span><input name="cidade" maxlength="120" autocomplete="address-level2"></label>
+    <label><span data-i18n="l_wa">WhatsApp</span><input name="whatsapp" required inputmode="tel" maxlength="30" placeholder="(00) 00000-0000" autocomplete="tel"></label>
+    <label><span data-i18n="l_em">E-mail</span><input name="email" type="email" maxlength="160" autocomplete="email"></label>
+    <label><span data-i18n="l_prof">Profissão</span><select name="profissao"><option value="" data-i18n="o_sel">Selecione</option><option value="Quiropraxista" data-i18n="o_q">Quiropraxista</option><option value="Fisioterapeuta" data-i18n="o_f">Fisioterapeuta</option><option value="Osteopata" data-i18n="o_o">Osteopata</option><option value="Educador físico" data-i18n="o_e">Educador físico</option><option value="Outra" data-i18n="o_x">Outra</option></select></label>
+    <label><span data-i18n="l_qtd">Profissionais na clínica</span><select name="profissionais"><option value="" data-i18n="o_sel">Selecione</option><option>1</option><option value="2 a 3" data-i18n="o_23">2 a 3</option><option value="4 a 10" data-i18n="o_410">4 a 10</option><option value="Mais de 10" data-i18n="o_10">Mais de 10</option></select></label>
+    <label class="ck full"><input type="checkbox" name="ok" required> <span data-i18n="fm_ok">Autorizo o uso destes dados apenas para contato sobre o PostureLab.</span></label>
+    <button class="btn full" type="submit" data-i18n="fm_btn">Quero testar grátis</button>
+    <p id="msg" role="status"></p>
+  </form>
+</div></section>
+
+<footer><div class="wrap"><span><span class="brand"><img src="assets/mark_branca.png" alt="" width="9" height="26"><span class="wm">POSTURE<span class="lab">LAB</span></span></span> · <span data-i18n="ft_a">Avaliação postural por foto</span></span><span><span data-i18n="ft_ct">Contato:</span> <a id="waFoot" href="#">WhatsApp (41) 99191-3776</a></span><span><span data-i18n="ft_pv">Privacidade e dados:</span> <a href="mailto:privacidade@posturelab.com.br">privacidade@posturelab.com.br</a></span><span data-i18n="ft_c">Seus dados são usados apenas para contato sobre o PostureLab, conforme a LGPD.</span></div></footer>
+
+<script>
+{
+  const I18N = {"nav_how": {"pt": "Como funciona", "en": "How it works"}, "nav_feat": {"pt": "Recursos", "en": "Features"}, "nav_price": {"pt": "Preço", "en": "Pricing"}, "nav_faq": {"pt": "Perguntas", "en": "FAQ"}, "nav_cta": {"pt": "Testar grátis", "en": "Free trial"}, "h1": {"pt": "Avaliação postural por foto, com a precisão que a sua clínica merece.", "en": "Photo-based posture assessment, with the precision your clinic deserves."}, "lead": {"pt": "Fotografe o paciente, a IA marca os pontos anatômicos e você ajusta com precisão. Em minutos, a sua clínica entrega desvios, ângulo craniovertebral, peso efetivo da cabeça e um relatório em PDF com a sua marca.", "en": "Photograph the patient, the AI places the anatomical landmarks and you fine-tune them. In minutes your clinic delivers deviations, craniovertebral angle, effective head weight and a PDF report with your brand."}, "cta1": {"pt": "Quero testar 7 dias grátis", "en": "Start a 7-day free trial"}, "cta2": {"pt": "Falar no WhatsApp", "en": "Talk to us on WhatsApp"}, "heronote": {"pt": "Funciona no celular, tablet ou computador, direto no navegador. Sem instalar nada.", "en": "Works on phone, tablet or computer, right in the browser. Nothing to install."}, "f1": {"pt": "<b>4 vistas<\/b><span>anterior, posterior e as duas laterais<\/span>", "en": "<b>4 views<\/b><span>front, back and both sides<\/span>"}, "f2": {"pt": "<b>Segundos<\/b><span>para a IA marcar os pontos anatômicos<\/span>", "en": "<b>Seconds<\/b><span>for the AI to place the landmarks<\/span>"}, "f3": {"pt": "<b>3 modelos<\/b><span>de peso efetivo da cabeça<\/span>", "en": "<b>3 models<\/b><span>of effective head weight<\/span>"}, "f4": {"pt": "<b>PDF<\/b><span>com a logo e os dados da sua clínica<\/span>", "en": "<b>PDF<\/b><span>with your clinic's logo and details<\/span>"}, "how_t": {"pt": "Do clique ao relatório em três passos", "en": "From photo to report in three steps"}, "how_s": {"pt": "Sem marcadores no corpo e sem equipamento caro: um celular, um fundo liso e, de preferência, um tripé.", "en": "No body markers and no expensive equipment: a phone, a plain background and, ideally, a tripod."}, "s1h": {"pt": "Fotografe", "en": "Photograph"}, "s1p": {"pt": "Quatro fotos do paciente: de frente, de costas e dos dois lados. Pode ser direto pela câmera do app ou da galeria.", "en": "Four photos of the patient: front, back and both sides, straight from the camera or the gallery."}, "s2h": {"pt": "Confira os pontos", "en": "Check the landmarks"}, "s2p": {"pt": "A IA marca orelha, ombros, quadril, joelhos e tornozelos. Você arrasta para ajustar, com lupa, e palpa C7 para um ângulo mais preciso.", "en": "The AI marks ear, shoulders, hips, knees and ankles. Drag to adjust with a magnifier, and palpate C7 for a more precise angle."}, "s3h": {"pt": "Entregue o resultado", "en": "Deliver the results"}, "s3p": {"pt": "Desvios em graus e centímetros, escore por região e o peso que a cabeça impõe à cervical, em um PDF claro para o paciente.", "en": "Deviations in degrees and centimetres, a score per region and the load the head puts on the neck, in a clear PDF for the patient."}, "feat_t": {"pt": "Tudo o que a avaliação precisa, em um lugar só", "en": "Everything the assessment needs, in one place"}, "ft1h": {"pt": "IA com ajuste fino", "en": "AI with fine-tuning"}, "ft1p": {"pt": "Pontos marcados automaticamente e ajuste manual com lupa, por toque ou pelas setas do teclado.", "en": "Landmarks placed automatically, with manual adjustment using a magnifier, touch or arrow keys."}, "ft2h": {"pt": "Peso da cabeça", "en": "Head weight"}, "ft2p": {"pt": "Modelo angular (Hansraj), por translação (Kapandji) e torque em C7, a partir do peso do paciente.", "en": "Angular model (Hansraj), translation model (Kapandji) and C7 torque, based on the patient's body weight."}, "ft3h": {"pt": "Escore de 0 a 100", "en": "Score from 0 to 100"}, "ft3p": {"pt": "Nota geral e por região: cabeça e cervical, ombros e tronco, pelve e membros inferiores.", "en": "Overall and per region: head and neck, shoulders and trunk, pelvis and lower limbs."}, "ft4h": {"pt": "Reavaliação comparativa", "en": "Comparative re-assessment"}, "ft4p": {"pt": "Antes e depois lado a lado, medida por medida, com PDF da reavaliação para mostrar a evolução ao paciente.", "en": "Before and after side by side, measure by measure, with a re-assessment PDF to show progress to the patient."}, "ft5h": {"pt": "Relatório com sua marca", "en": "Branded report"}, "ft5p": {"pt": "PDF com a logo, o endereço e os contatos da clínica, pronto para enviar por WhatsApp ou imprimir.", "en": "PDF with your clinic's logo, address and contacts, ready to send by WhatsApp or print."}, "ft6h": {"pt": "LGPD desde o início", "en": "Privacy by design"}, "ft6p": {"pt": "Consentimento registrado, rosto oculto nos relatórios, registro de acessos, exportação e exclusão de dados.", "en": "Recorded consent, faces hidden in reports, access log, data export and deletion (LGPD compliant)."}, "ft7h": {"pt": "Qualquer aparelho", "en": "Any device"}, "ft7p": {"pt": "Celular, tablet ou computador, pelo navegador. A equipe acessa os mesmos pacientes com login individual.", "en": "Phone, tablet or computer, in the browser. Your team shares the same patients with individual logins."}, "ft8h": {"pt": "Histórico e evolução", "en": "History and progress"}, "ft8p": {"pt": "Gráfico de evolução do escore e do peso da cabeça a cada reavaliação do paciente.", "en": "Progress chart of the score and head weight at every re-assessment."}, "ft9h": {"pt": "Seus dados, sua cópia", "en": "Your data, your copy"}, "ft9p": {"pt": "Backup completo com um toque e arquivamento de fotos antigas no Google Drive da clínica.", "en": "One-tap full backup and archiving of old photos to your clinic's Google Drive."}, "or_t": {"pt": "Criado dentro de uma clínica, para a rotina de clínica", "en": "Built inside a clinic, for everyday clinical work"}, "or_p": {"pt": "O PostureLab nasceu na ArtColuna Clínica de Quiropraxia, em São José dos Pinhais (PR), que já realizou mais de 14.000 atendimentos. Cada tela foi pensada para o dia a dia de quem avalia, reavalia e precisa mostrar resultados ao paciente.", "en": "PostureLab was born at ArtColuna Chiropractic Clinic in São José dos Pinhais, Brazil, which has delivered more than 14,000 treatments. Every screen was designed for professionals who assess, re-assess and need to show results to their patients."}, "quote": {"pt": "Feito no Brasil, em português, com a LGPD pensada desde o primeiro dia.", "en": "Made in Brazil, with privacy designed in from day one."}, "pr_t": {"pt": "Um plano, tudo incluído", "en": "One plan, everything included"}, "pr_p": {"pt": "Sem limite de avaliações e sem cobrança por relatório. Teste por 7 dias sem custo e cancele quando quiser.", "en": "Unlimited assessments and no per-report fees. Try it free for 7 days and cancel anytime."}, "pr_y": {"pt": "Plano anual: R$ 990 por ano, 12 meses pelo preço de 10.", "en": "Annual plan: R$ 990 a year, 12 months for the price of 10."}, "pr_v": {"pt": "R$ 99<small>\/mês por clínica<\/small>", "en": "R$ 99<small>\/month per clinic<\/small>"}, "pr_l": {"pt": "<li>Avaliações e relatórios ilimitados<\/li><li>Equipe com login individual<\/li><li>Reavaliação comparativa em PDF<\/li><li>Plano de exercícios sugerido<\/li><li>Logo da clínica nos relatórios<\/li><li>Dados em servidor no Brasil<\/li><li>Suporte por WhatsApp<\/li>", "en": "<li>Unlimited assessments and reports<\/li><li>Team with individual logins<\/li><li>Comparative re-assessment PDF<\/li><li>Suggested exercise plan<\/li><li>Clinic logo on reports<\/li><li>Data hosted in Brazil<\/li><li>WhatsApp support<\/li>"}, "pr_cta": {"pt": "Começar 7 dias grátis", "en": "Start 7-day free trial"}, "faq_t": {"pt": "Perguntas frequentes", "en": "Frequently asked questions"}, "q1s": {"pt": "Preciso instalar algum aplicativo?", "en": "Do I need to install an app?"}, "q1p": {"pt": "Não. O PostureLab funciona no navegador do celular, tablet ou computador. Se preferir, adicione um atalho na tela de início e ele abre como um aplicativo.", "en": "No. PostureLab runs in the browser on any phone, tablet or computer. You can add a shortcut to your home screen and it opens like an app."}, "q2s": {"pt": "Que equipamento eu preciso?", "en": "What equipment do I need?"}, "q2p": {"pt": "Um celular com câmera, um fundo liso e, de preferência, um tripé. Recomendamos a câmera na altura do umbigo, a cerca de 2,5 a 3 metros do paciente.", "en": "A phone with a camera, a plain background and, ideally, a tripod. We recommend the camera at navel height, about 2.5 to 3 metres from the patient."}, "q3s": {"pt": "Onde ficam os dados dos pacientes?", "en": "Where is patient data stored?"}, "q3p": {"pt": "Em um banco de dados com servidor em São Paulo, separado por clínica e acessível apenas com login da sua equipe. Você pode exportar ou excluir os dados de um paciente quando ele pedir.", "en": "In a database hosted in São Paulo, Brazil, separated by clinic and accessible only to your team's logins. You can export or delete a patient's data whenever they ask."}, "q4s": {"pt": "Como é calculado o peso da cabeça?", "en": "How is head weight calculated?"}, "q4p": {"pt": "A partir do ângulo craniovertebral e da projeção da cabeça à frente do ombro, usando modelos publicados na literatura (Hansraj e Kapandji) e a massa estimada da cabeça pelo peso do paciente.", "en": "From the craniovertebral angle and how far the head sits in front of the shoulder, using published models (Hansraj and Kapandji) and head mass estimated from the patient's body weight."}, "q5s": {"pt": "Posso usar a logo da minha clínica?", "en": "Can I use my clinic's logo?"}, "q5p": {"pt": "Sim. Os relatórios em PDF saem com a logo, o endereço e os contatos da sua clínica.", "en": "Yes. PDF reports carry your clinic's logo, address and contacts."}, "q6s": {"pt": "A avaliação substitui o exame clínico?", "en": "Does it replace a clinical examination?"}, "q6p": {"pt": "Não. O PostureLab é uma ferramenta de triagem e acompanhamento postural por fotogrametria e complementa a avaliação do profissional.", "en": "No. PostureLab is a photogrammetry tool for posture screening and follow-up that complements the professional's assessment."}, "q7s": {"pt": "Tem fidelidade?", "en": "Is there a lock-in contract?"}, "q7p": {"pt": "Não. Você pode cancelar quando quiser e exportar os seus dados antes de sair.", "en": "No. Cancel anytime and export your data before you leave."}, "fm_t": {"pt": "Teste grátis por 7 dias", "en": "Try it free for 7 days"}, "fm_p": {"pt": "Estamos liberando o acesso aos poucos para garantir um bom acompanhamento. Deixe seus dados e entraremos em contato para ativar a sua clínica.", "en": "We are opening access gradually to make sure every clinic gets proper onboarding. Leave your details and we will contact you to activate your clinic."}, "fm_wa": {"pt": "Prefiro falar no WhatsApp", "en": "I'd rather talk on WhatsApp"}, "fm_btn": {"pt": "Quero testar grátis", "en": "Start my free trial"}, "ft_c": {"pt": "Seus dados são usados apenas para contato sobre o PostureLab, conforme a LGPD.", "en": "Your details are used only to contact you about PostureLab, in line with Brazil's LGPD."}, "l_nome": {"pt": "Seu nome", "en": "Your name"}, "l_clin": {"pt": "Clínica", "en": "Clinic"}, "l_cid": {"pt": "Cidade \/ UF", "en": "City \/ State"}, "l_wa": {"pt": "WhatsApp", "en": "WhatsApp"}, "l_em": {"pt": "E-mail", "en": "Email"}, "l_prof": {"pt": "Profissão", "en": "Profession"}, "l_qtd": {"pt": "Profissionais na clínica", "en": "Professionals at the clinic"}, "fm_ok": {"pt": "Autorizo o uso destes dados apenas para contato sobre o PostureLab.", "en": "I agree that these details are used only to contact me about PostureLab."}, "o_sel": {"pt": "Selecione", "en": "Select"}, "o_q": {"pt": "Quiropraxista", "en": "Chiropractor"}, "o_f": {"pt": "Fisioterapeuta", "en": "Physiotherapist"}, "o_o": {"pt": "Osteopata", "en": "Osteopath"}, "o_e": {"pt": "Educador físico", "en": "Fitness professional"}, "o_x": {"pt": "Outra", "en": "Other"}, "o_23": {"pt": "2 a 3", "en": "2 to 3"}, "o_410": {"pt": "4 a 10", "en": "4 to 10"}, "o_10": {"pt": "Mais de 10", "en": "More than 10"}, "sv1": {"pt": "Peso da cabeça", "en": "Head weight"}, "sv2": {"pt": "Escore postural", "en": "Posture score"}, "sv3": {"pt": "Linha de prumo", "en": "Plumb line"}, "sv4": {"pt": "Exemplo ilustrativo", "en": "Illustrative example"}, "sv5": {"pt": "41,8°", "en": "41.8°"}, "sv6": {"pt": "13,6 kg", "en": "13.6 kg"}, "ft_a": {"pt": "Avaliação postural por foto", "en": "Photo-based posture assessment"}, "ft_ct": {"pt": "Contato:", "en": "Contact:"}, "ft_pv": {"pt": "Privacidade e dados:", "en": "Privacy and data:"}, "cta_v": {"pt": "Ver como funciona", "en": "See how it works"}, "v_full": {"pt": "Tela cheia", "en": "Full screen"}, "vw1": {"pt": "Anterior", "en": "Front"}, "vw2": {"pt": "Posterior", "en": "Back"}, "vw3": {"pt": "Lateral direita", "en": "Right side"}, "vw4": {"pt": "Lateral esquerda", "en": "Left side"}, "tag": {"pt": "Tecnologia aplicada à postura humana", "en": "Technology applied to human posture"}, "pl_m": {"pt": "Mensal", "en": "Monthly"}, "pl_a": {"pt": "Anual", "en": "Annual"}, "pl_off": {"pt": "2 meses grátis", "en": "2 months free"}, "pr_va": {"pt": "R$ 990<small>\/ano por clínica<\/small>", "en": "R$ 990<small>\/year per clinic<\/small>"}, "pr_na": {"pt": "Equivale a R$ 82,50 por mês. Você economiza R$ 198 no ano.", "en": "Works out to R$ 82.50 a month. You save R$ 198 a year."}, "nav_ex": {"pt": "Exercícios", "en": "Exercises"}, "ex_new": {"pt": "Novo", "en": "New"}, "ex_t": {"pt": "Exercícios sugeridos para cada achado postural", "en": "Suggested exercises for every postural finding"}, "ex_p": {"pt": "Ao terminar a avaliação, o PostureLab sugere exercícios de alongamento, fortalecimento e mobilidade de acordo com os desvios encontrados. Você revisa, ajusta e entrega ao paciente um plano ilustrado junto com o relatório.", "en": "When the assessment is done, PostureLab suggests stretching, strengthening and mobility exercises based on the deviations found. You review, adjust and hand the patient an illustrated plan along with the report."}, "ex_l": {"pt": "<li><b>Sugestão automática<\/b> a partir dos achados, em ordem de prioridade<\/li><li><b>Você decide:<\/b> adicione, remova, reordene e ajuste séries, repetições e frequência<\/li><li><b>Biblioteca de exercícios<\/b> e a opção de cadastrar os seus<\/li><li><b>Ilustrações<\/b> com avatar masculino ou feminino, na cor da sua clínica<\/li><li><b>Plano em PDF<\/b> com a sua marca, pronto para enviar por WhatsApp<\/li>", "en": "<li><b>Automatic suggestions<\/b> based on the findings, in order of priority<\/li><li><b>You decide:<\/b> add, remove, reorder and adjust sets, reps and frequency<\/li><li><b>Exercise library<\/b> plus the option to create your own<\/li><li><b>Illustrations<\/b> with a male or female avatar, in your clinic's colour<\/li><li><b>Branded PDF plan<\/b>, ready to send by WhatsApp<\/li>"}, "ex_n": {"pt": "As sugestões são um apoio. A prescrição final é sempre do profissional responsável.", "en": "Suggestions are a support tool. The final prescription is always the professional's."}, "ex_ch": {"pt": "Plano de exercícios", "en": "Exercise plan"}, "ex_cs": {"pt": "Exemplo ilustrativo", "en": "Illustrative example"}, "ex_a1": {"pt": "Cabeça anteriorizada", "en": "Forward head"}, "ex_e1": {"pt": "Retração cervical", "en": "Chin tuck"}, "ex_d1": {"pt": "3 x 10 repetições · diário", "en": "3 x 10 reps · daily"}, "ex_a2": {"pt": "Ombros protrusos", "en": "Rounded shoulders"}, "ex_e2": {"pt": "Alongamento de peitoral", "en": "Pec stretch"}, "ex_d2": {"pt": "3 x 30 segundos · diário", "en": "3 x 30 seconds · daily"}, "ex_a3": {"pt": "Ombros protrusos", "en": "Rounded shoulders"}, "ex_e3": {"pt": "Remada com elástico", "en": "Band row"}, "ex_d3": {"pt": "3 x 12 repetições · 3x por semana", "en": "3 x 12 reps · 3x a week"}, "ex_a4": {"pt": "Anteversão pélvica", "en": "Anterior pelvic tilt"}, "ex_e4": {"pt": "Ponte de glúteo", "en": "Glute bridge"}, "ex_d4": {"pt": "3 x 12 repetições · 3x por semana", "en": "3 x 12 reps · 3x a week"}, "ex_f1": {"pt": "+ Adicionar exercício", "en": "+ Add exercise"}, "ex_f2": {"pt": "Gerar PDF", "en": "Create PDF"}, "q8s": {"pt": "Como funcionam os exercícios sugeridos?", "en": "How do the suggested exercises work?"}, "q8p": {"pt": "A partir dos achados da avaliação, o PostureLab sugere exercícios da biblioteca em ordem de prioridade. O profissional revisa, adiciona, remove e ajusta as doses antes de entregar o plano ao paciente. As sugestões são um apoio e não substituem a prescrição profissional.", "en": "Based on the assessment findings, PostureLab suggests exercises from the library in order of priority. The professional reviews, adds, removes and adjusts doses before handing the plan to the patient. Suggestions are a support tool and do not replace professional prescription."}};
+  const META = {"pt": {"title": "PostureLab · Avaliação postural por foto", "desc": "Avaliação postural por foto com inteligência artificial, em português. Peso da cabeça, escore postural, reavaliação comparativa e relatório em PDF com a marca da sua clínica.", "wa": "Olá! Quero saber mais sobre o PostureLab para a minha clínica.", "ph": "(00) 00000-0000", "vlabel": "Animação mostrando como funciona a avaliação", "m_nome": "Informe seu nome.", "m_wa": "Informe um WhatsApp com DDD.", "m_ok": "Marque a autorização de contato para continuar.", "m_send": "Enviando…", "m_done": "Recebemos seus dados! Entraremos em contato pelo WhatsApp em breve.", "m_err": "Não foi possível enviar agora. Fale com a gente pelo "}, "en": {"title": "PostureLab · Photo-based posture assessment", "desc": "AI-powered photo posture assessment. Head weight, posture score, comparative re-assessment and branded PDF reports for your clinic.", "wa": "Hi! I'd like to know more about PostureLab for my clinic.", "ph": "+55 (00) 00000-0000", "vlabel": "Animation showing how the assessment works", "m_nome": "Please enter your name.", "m_wa": "Please enter a WhatsApp number with area code.", "m_ok": "Please tick the contact consent to continue.", "m_send": "Sending…", "m_done": "Thank you! We will contact you on WhatsApp soon.", "m_err": "We could not send it right now. Talk to us on "}};
+  const WHATS = '5541991913776';
+  const SUPA = 'https://ygxloiewamcxlsmicfjz.supabase.co', KEY = 'sb_publishable_Q5mAzta1pErkP_F-4zRi2Q_xRPWybL7';
+  let LANG = 'pt';
+  try { LANG = localStorage.getItem('pl_lang') || ((navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en'); } catch (e) { LANG = (navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en'; }
+  const waLink = () => 'https://wa.me/' + WHATS + '?text=' + encodeURIComponent(META[LANG].wa);
+  const vid = document.getElementById('vid');
+  function setLang(l) {
+    LANG = l; try { localStorage.setItem('pl_lang', l); } catch (e) {}
+    document.documentElement.lang = l === 'pt' ? 'pt-BR' : 'en';
+    for (const el of document.querySelectorAll('[data-i18n]')) { const d = I18N[el.dataset.i18n]; if (d) el.innerHTML = d[l]; }
+    document.title = META[l].title;
+    document.querySelector('meta[name=description]').setAttribute('content', META[l].desc);
+    document.querySelector('[name=whatsapp]').placeholder = META[l].ph;
+    vid.setAttribute('aria-label', META[l].vlabel);
+    const src = 'demo-' + l + '.mp4';
+    if (!vid.currentSrc.endsWith(src)) { vid.poster = 'poster-' + l + '.jpg'; vid.querySelector('source').src = src; vid.load(); vid.play().catch(() => {}); }
+    for (const id of ['waForm', 'waFoot']) document.getElementById(id).href = waLink();
+    for (const sp of document.querySelectorAll('#lang span')) sp.classList.toggle('on', sp.dataset.l === l);
+  }
+  document.getElementById('lang').addEventListener('click', () => setLang(LANG === 'pt' ? 'en' : 'pt'));
+  for (const id of ['waForm', 'waFoot']) { const a = document.getElementById(id); a.target = '_blank'; a.rel = 'noopener'; }
+  document.getElementById('fullBtn').addEventListener('click', () => {
+    vid.currentTime = 0; vid.play().catch(() => {});
+    const fs = vid.requestFullscreen || vid.webkitRequestFullscreen || vid.webkitEnterFullscreen;
+    if (fs) { try { fs.call(vid); } catch (e) {} }
+  });
+  let PLAN = 'm';
+  function showPlan() { const v = document.getElementById('pval'), n = document.getElementById('pnote'); v.innerHTML = I18N[PLAN === 'a' ? 'pr_va' : 'pr_v'][LANG]; v.dataset.i18n = PLAN === 'a' ? 'pr_va' : 'pr_v'; n.textContent = PLAN === 'a' ? I18N.pr_na[LANG] : ''; for (const b of document.querySelectorAll('.plans button')) b.classList.toggle('on', b.dataset.plan === PLAN); }
+  for (const b of document.querySelectorAll('.plans button')) b.addEventListener('click', () => { PLAN = b.dataset.plan; showPlan(); });
+  document.getElementById('lang').addEventListener('click', () => setTimeout(showPlan, 0));
+  setLang(LANG); showPlan();
+  const f = document.getElementById('f'), msg = document.getElementById('msg');
+  f.whatsapp.addEventListener('input', () => { const d = f.whatsapp.value.replace(/\D/g, '').slice(0, 13); f.whatsapp.value = d.length > 7 && d.length <= 11 ? `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}` : d.length > 2 && d.length <= 7 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d; });
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(f));
+    if (!v.nome || v.nome.trim().length < 2) { msg.textContent = META[LANG].m_nome; f.nome.focus(); return; }
+    if (v.whatsapp.replace(/\D/g, '').length < 10) { msg.textContent = META[LANG].m_wa; f.whatsapp.focus(); return; }
+    if (!f.ok.checked) { msg.textContent = META[LANG].m_ok; return; }
+    const btn = f.querySelector('button'); btn.disabled = true; msg.textContent = META[LANG].m_send;
+    const body = {nome: v.nome.trim(), clinica: v.clinica.trim() || null, cidade: v.cidade.trim() || null, whatsapp: v.whatsapp.trim(), email: v.email.trim() || null, profissao: v.profissao || null, profissionais: v.profissionais || null, origem: 'site-' + LANG, consentimento: true};
+    try {
+      const r = await fetch(SUPA + '/rest/v1/lista_espera', {method: 'POST', headers: {apikey: KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal'}, body: JSON.stringify(body)});
+      if (!r.ok) throw new Error(r.status);
+      f.reset(); msg.textContent = META[LANG].m_done;
+    } catch (err) { msg.innerHTML = META[LANG].m_err + '<a href="' + waLink() + '" target="_blank" rel="noopener">WhatsApp</a>.'; }
+    btn.disabled = false;
+  });
+}
+</script>
+</body>
+</html>
