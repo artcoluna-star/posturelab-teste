@@ -22,6 +22,8 @@ function confirmBox(msg, okTxt = 'Confirmar') {
 /* ================= armazenamento (Supabase) ================= */
 const SUPA_URL = 'https://ygxloiewamcxlsmicfjz.supabase.co';
 const SUPA_KEY = 'sb_publishable_Q5mAzta1pErkP_F-4zRi2Q_xRPWybL7';
+// endereço oficial do app: os links de troca de senha e de confirmação de e-mail sempre apontam para cá, nunca para o endereço de onde o pedido veio
+const SITE_URL = 'https://artcoluna-star.github.io/posturelab-teste/';
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
 const b64ToBlob = d => { const [h, b] = d.split(','); const bin = atob(b); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], {type: (h.match(/data:([^;]+)/) || [])[1] || 'image/jpeg'}); };
 const blobToB64 = b => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(b); });
@@ -58,7 +60,12 @@ const S = {
     if (k.startsWith('img_')) { await sb.storage.from('fotos').remove([this.path(k)]); return; }
     this.ok(await sb.from('docs').delete().eq('clinica_id', this.cl).eq('k', k));
   },
-  async logs(pacId) { return this.ok(await sb.from('docs').select('data').eq('clinica_id', this.cl).eq('t', 'log').eq('lp', pacId)).map(r => r.data); },
+  async logs(pacId) {
+    // registro novo (tabela de auditoria no servidor, só aceita inclusão) + registros antigos guardados nos documentos
+    const novo = await sb.from('auditoria').select('acao,por_email,em').eq('clinica_id', this.cl).eq('pac_id', pacId).order('em', {ascending: false}).limit(200);
+    const antigo = this.ok(await sb.from('docs').select('data').eq('clinica_id', this.cl).eq('t', 'log').eq('lp', pacId)).map(r => r.data);
+    return [...(novo.error ? [] : novo.data.map(r => ({acao: r.acao, por: r.por_email, em: r.em}))), ...antigo];
+  },
   async list(t) {
     const out = []; let from = 0;
     for (;;) { const rows = this.ok(await sb.from('docs').select('data').eq('clinica_id', this.cl).eq('t', t).range(from, from + 999)); out.push(...rows.map(r => r.data)); if (rows.length < 1000) break; from += 1000; }
@@ -89,7 +96,7 @@ function screenLogin(msg) {
   };
   $('#lReset').onclick = async () => {
     const em = $('#lf').email.value.trim(); if (!em) { $('#lMsg').textContent = 'Digite seu e-mail acima e clique de novo.'; return; }
-    await sb.auth.resetPasswordForEmail(em, {redirectTo: location.origin + location.pathname});
+    await sb.auth.resetPasswordForEmail(em, {redirectTo: SITE_URL});
     $('#lMsg').textContent = 'Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha.';
   };
 }
@@ -98,8 +105,8 @@ function screenNewPassword() {
   app.innerHTML = `<section class="card login">${brandBlock()}
    <h2 style="text-align:center">Crie sua senha</h2>
    <form id="nf" class="form" style="grid-template-columns:1fr">
-    <label class="f">Nova senha (mínimo 8 caracteres)<input name="s1" type="password" minlength="8" autocomplete="new-password" required></label>
-    <label class="f">Repita a senha<input name="s2" type="password" minlength="8" autocomplete="new-password" required></label>
+    <label class="f">Nova senha (mínimo 10 caracteres)<input name="s1" type="password" minlength="10" autocomplete="new-password" required></label>
+    <label class="f">Repita a senha<input name="s2" type="password" minlength="10" autocomplete="new-password" required></label>
     <button class="btn pri" type="submit">Salvar senha</button>
     <p class="small muted" id="nMsg" style="margin:0;text-align:center"></p></form></section>`;
   $('#nf').onsubmit = async e => {
@@ -107,6 +114,9 @@ function screenNewPassword() {
     if (fd.get('s1') !== fd.get('s2')) { $('#nMsg').textContent = 'As senhas não conferem.'; return; }
     const r = await sb.auth.updateUser({password: String(fd.get('s1'))});
     if (r.error) { $('#nMsg').textContent = 'Não foi possível salvar: ' + r.error.message; return; }
+    // encerra a sessão em qualquer outro aparelho que estivesse conectado nesta conta
+    try { await sb.auth.signOut({scope: 'others'}); } catch (er) { console.warn(er); }
+    toast('Senha alterada. Por segurança, os outros aparelhos conectados nesta conta foram desconectados.');
     history.replaceState(null, '', location.pathname); start();
   };
 }
@@ -292,16 +302,16 @@ function summarize(ev, pac) {
 const scoreClass = s => s == null ? ['Sem dados', 'var(--mute)'] : s >= 85 ? ['Postura boa', 'var(--ok)'] : s >= 70 ? ['Atenção', 'var(--amb)'] : s >= 50 ? ['Alterada', 'var(--org)'] : ['Muito alterada', 'var(--red)'];
 
 /* ================= desenho ================= */
-const COL = {blue: '#d4ad5c', red: '#ff3b3b', amb: '#f2a516', org: '#ff7a2f', ok: '#33c47a', white: '#ffffff'};
+const COL = {blue: '#39D9F2', red: '#ff4d6d', amb: '#5b8cff', org: '#2864E8', ok: '#B8E34B', white: '#ffffff', turq: '#21B6A8'};
 const SEVC = [COL.ok, COL.amb, COL.org, COL.red];
 function drawOverlay(ctx, viewId, vd, pac, k, opts = {}) {
   const view = VBY[viewId], W = vd.w, H = vd.h, p = {};
   for (const key in vd.pts) p[key] = {x: vd.pts[key].x * W, y: vd.pts[key].y * H};
   const r = compute(viewId, vd, pac), sv = Object.fromEntries(r.M.map(m => [m.id, m.s]));
   const line = (a, b, c, w = 2, dash) => { ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = w * k; if (dash) ctx.setLineDash(dash.map(x => x * k)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore(); };
-  const label = (txt, x, y, c) => { ctx.save(); ctx.font = `600 ${13 * k}px Montserrat,system-ui,sans-serif`; const w = ctx.measureText(txt).width + 10 * k; x = Math.max(2 * k, Math.min(W - w - 2 * k, x)); ctx.fillStyle = 'rgba(10,12,16,.78)'; ctx.fillRect(x, y - 13 * k, w, 19 * k); ctx.fillStyle = c; ctx.fillText(txt, x + 5 * k, y + 1 * k); ctx.restore(); };
+  const label = (txt, x, y, c) => { ctx.save(); ctx.font = `600 ${13 * k}px Montserrat,system-ui,sans-serif`; const w = ctx.measureText(txt).width + 10 * k; x = Math.max(2 * k, Math.min(W - w - 2 * k, x)); ctx.fillStyle = 'rgba(8,30,40,.86)'; ctx.fillRect(x, y - 13 * k, w, 19 * k); ctx.fillStyle = c; ctx.fillText(txt, x + 5 * k, y + 1 * k); ctx.restore(); };
   if (opts.grid) {
-    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1 * k; const step = Math.max(W, H) / 24;
+    ctx.save(); ctx.strokeStyle = 'rgba(57,217,242,.22)'; ctx.lineWidth = 1 * k; const step = Math.max(W, H) / 24;
     for (let x = step; x < W; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
     for (let y = step; y < H; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
     ctx.restore();
@@ -315,7 +325,7 @@ function drawOverlay(ctx, viewId, vd, pac, k, opts = {}) {
     for (const [pr, id] of prs) {
       const a = p[pr + 'D'], b = p[pr + 'E'], c = id ? SEVC[sv[id]] : COL.white;
       line(a, b, c, 3);
-      const m = mid(a, b); ctx.save(); ctx.fillStyle = COL.blue; ctx.beginPath(); ctx.arc(m.x, m.y, 4 * k, 0, 7); ctx.fill(); ctx.restore();
+      const m = mid(a, b); ctx.save(); ctx.fillStyle = COL.turq; ctx.beginPath(); ctx.arc(m.x, m.y, 4 * k, 0, 7); ctx.fill(); ctx.restore();
     }
     for (const s of ['D', 'E']) { line(p['qu' + s], p['jo' + s], SEVC[sv['jo' + s]], 2); line(p['jo' + s], p['to' + s], SEVC[sv['jo' + s]], 2); if (p.caD) line(p['to' + s], p['ca' + s], SEVC[sv['ca' + s]], 2); }
     const ear = mid(p.orD, p.orE), sh = mid(p.omD, p.omE), hip = mid(p.quD, p.quE);
@@ -338,7 +348,7 @@ function drawOverlay(ctx, viewId, vd, pac, k, opts = {}) {
     let df = a1 - a0; while (df > Math.PI) df -= 2 * Math.PI; while (df <= -Math.PI) df += 2 * Math.PI;
     ctx.arc(p.c7.x, p.c7.y, 34 * k, a0, a1, df < 0);
     ctx.stroke(); ctx.restore();
-    for (const key of chain) { const off = (p[key].x - e.ref); if (Math.abs(off) > 2 * k) line({x: e.ref, y: p[key].y}, p[key], 'rgba(212,173,92,.75)', 1.5); }
+    for (const key of chain) { const off = (p[key].x - e.ref); if (Math.abs(off) > 2 * k) line({x: e.ref, y: p[key].y}, p[key], 'rgba(57,217,242,.7)', 1.5); }
     if (opts.labels) {
       label(`CVA ${f1(e.cva)}°`, e.face > 0 ? p.c7.x - 100 * k : p.c7.x + 14 * k, p.c7.y + 26 * k, cc);
       label(`${f1(e.kg)} kg`, e.face > 0 ? p.or.x + 18 * k : p.or.x - 80 * k, p.or.y - 16 * k, SEVC[sv.peso]);
@@ -347,7 +357,7 @@ function drawOverlay(ctx, viewId, vd, pac, k, opts = {}) {
   const defs = PTS[view.kind === 'front' ? 'front' : view.kind === 'back' ? 'back' : 'lat'];
   for (const [key] of defs) {
     const q = p[key]; if (!q) continue; const act = opts.sel === key;
-    ctx.save(); ctx.fillStyle = act ? COL.red : '#fff'; ctx.strokeStyle = act ? '#fff' : COL.red; ctx.lineWidth = 2.5 * k;
+    ctx.save(); ctx.fillStyle = act ? COL.ok : COL.turq; ctx.strokeStyle = act ? '#123B4A' : '#ffffff'; ctx.lineWidth = 2.5 * k;
     ctx.beginPath(); ctx.arc(q.x, q.y, (act ? 8 : 6) * k, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
   }
 }
@@ -395,17 +405,22 @@ function termSections() {
   return [
     ['Controladora dos dados', `${CLINICA.razao}, CNPJ ${CLINICA.cnpj}, ${CLINICA.end}.${CFG.enc ? ` Encarregado pelo tratamento de dados (DPO): ${CFG.enc}.` : ''}`],
     ['1. Dados tratados', 'Nome, data de nascimento, sexo, altura, peso, queixa principal, fotografias corporais (vistas anterior, posterior e laterais), medidas e ângulos posturais calculados, observações do profissional e o relatório gerado.'],
-    ['2. Finalidade', 'Realizar a avaliação postural, planejar e acompanhar o tratamento quiropráxico, comparar a evolução entre avaliações e emitir relatório ao paciente. Os dados de saúde e as imagens são dados pessoais sensíveis e são tratados com o consentimento específico do titular (art. 11, I, da Lei 13.709/2018) e para a tutela da saúde (art. 11, II, f).'],
-    ['3. Quem tem acesso', 'Somente os quiropraxistas e a equipe autorizada da clínica, mediante login individual. Os dados não são vendidos nem compartilhados com terceiros, salvo por obrigação legal ou com nova autorização do titular.'],
+    ['2. Finalidade', 'Realizar a avaliação postural, planejar e acompanhar o tratamento, comparar a evolução entre avaliações e emitir relatório ao paciente. Os dados de saúde e as imagens são dados pessoais sensíveis e são tratados com o consentimento específico do titular (art. 11, I, da Lei 13.709/2018) e para a tutela da saúde (art. 11, II, f).'],
+    ['3. Quem tem acesso', 'Somente os profissionais e a equipe autorizada da clínica, mediante login individual. Os dados não são vendidos nem compartilhados com terceiros, salvo por obrigação legal ou com nova autorização do titular.'],
     ['4. Armazenamento e segurança', 'Os dados ficam em ambiente digital com acesso restrito e registro de quem acessou, alterou ou exportou cada cadastro. As fotos são guardadas em resolução reduzida e os relatórios podem ocultar o rosto do paciente.'],
     ['5. Prazo de guarda', 'Pelo tempo necessário ao acompanhamento do tratamento e ao cumprimento de obrigações legais e regulatórias. Após esse prazo, ou a pedido do titular quando permitido por lei, os dados são eliminados.'],
     ['6. Direitos do titular (art. 18)', `Confirmar a existência do tratamento, acessar, corrigir, solicitar cópia (portabilidade), pedir a eliminação, saber com quem os dados foram compartilhados e revogar este consentimento a qualquer momento, sem prejuízo do que já foi realizado. Solicitações: ${contatoTitular()}.`],
     ['7. Uso de imagem para divulgação', 'As imagens só serão usadas em materiais educativos ou de divulgação se o titular autorizar separadamente, e sempre sem identificação.'],
+    ['8. Pacientes menores de 18 anos', 'Quando o paciente for menor de 18 anos, o consentimento é dado por um dos pais ou pelo responsável legal, que exerce os direitos do titular em nome dele.'],
     ['Declaração', 'Declaro que li este termo, tive a oportunidade de esclarecer minhas dúvidas e manifesto meu consentimento livre, informado e inequívoco para o tratamento dos meus dados pessoais e imagens nas finalidades acima.']
   ];
 }
-const consentValid = p => !!(p && p.lgpd && p.lgpd.aceito && !p.lgpd.revogado);
+const idadeDe = nasc => { if (!nasc || !/^\d{4}-\d{2}-\d{2}$/.test(nasc)) return null; const [y, m, d] = nasc.split('-').map(Number), n = new Date(); let a = n.getFullYear() - y; if (n.getMonth() + 1 < m || (n.getMonth() + 1 === m && n.getDate() < d)) a--; return a; };
+const ehMenor = p => { const a = idadeDe(p && p.nasc); return a != null && a < 18; };
+const consentValid = p => !!(p && p.lgpd && p.lgpd.aceito && !p.lgpd.revogado && (!ehMenor(p) || (p.resp && p.resp.nome && p.lgpd.resp)));
 async function log(acao, pacId) {
+  // grava na auditoria do servidor (data, hora e usuário definidos pelo banco); se a tabela ainda não existir, usa o registro antigo
+  try { const r = await sb.from('auditoria').insert({clinica_id: S.cl, pac_id: pacId || null, acao}); if (!r.error) return; } catch (e) {}
   try { await S.set('log_' + uid(), {t: 'log', lp: pacId || '', acao, por: S.me || '', em: new Date().toISOString()}); } catch (e) {}
 }
 async function names(ids) {
@@ -532,6 +547,7 @@ async function exportPatient(pac) {
   if (await saveFile(`Dados_${safeName(pac.nome)}.json`, new Blob([JSON.stringify(out, null, 2)], {type: 'application/json'}))) { log('Dados exportados (portabilidade)', pac.id); toast('Arquivo com os dados do paciente gerado.'); }
 }
 async function deletePatient(pac) {
+  if (S.papel !== 'admin') { toast('Só o administrador da clínica pode excluir pacientes.'); return; }
   if (!await confirmBox(`Excluir ${pac.nome} e TODAS as avaliações e fotos? Use quando o titular pedir a eliminação dos dados. Não será possível desfazer.`, 'Excluir tudo')) return;
   try {
     const evs = (await S.list('ava')).filter(e => e.pacId === pac.id);
@@ -540,6 +556,20 @@ async function deletePatient(pac) {
     await log('Paciente e dados eliminados', pac.id);
     toast('Paciente e dados excluídos.'); screenHome();
   } catch (e) { toast('Não foi possível excluir tudo. Tente novamente.'); }
+}
+const PRIV_EMAIL = 'privacidade@posturelab.com.br';
+async function excluirClinica() {
+  const nome = CLINICA.nome || 'a clínica';
+  if (!confirm(`Excluir ${nome} e TODOS os dados (pacientes, avaliações, fotos e equipe)? Esta ação não pode ser desfeita.`)) return;
+  if ((prompt('Para confirmar, digite EXCLUIR em letras maiúsculas.') || '').trim() !== 'EXCLUIR') { toast('Exclusão cancelada.'); return; }
+  const st = $('#delSt'); $('#delClin').disabled = true; st.textContent = 'Apagando as fotos…';
+  const B = sb.storage.from('fotos');
+  for (let i = 0; i < 500; i++) { const r = await B.list(S.cl, {limit: 100}); if (r.error) throw r.error; const files = (r.data || []).filter(o => o.name && o.id); if (!files.length) break; const del = await B.remove(files.map(o => S.cl + '/' + o.name)); if (del.error) throw del.error; }
+  st.textContent = 'Apagando os dados…';
+  const r = await sb.rpc('excluir_clinica', {c: S.cl}); if (r.error) throw r.error;
+  await sb.auth.signOut();
+  alert(`A conta da clínica e todos os dados foram excluídos. Para excluir também o seu login, escreva para ${PRIV_EMAIL}.`);
+  location.reload();
 }
 async function screenLgpd() {
   app.innerHTML = `<div class="grid2"><section class="card"><h1>LGPD</h1>
@@ -564,8 +594,14 @@ async function screenLgpd() {
      <label class="f" style="grid-column:1/-1">Canal para pedidos dos titulares<input name="encContato" value="${esc(CFG.encContato)}" placeholder="WhatsApp ${esc(CLINICA.fone)} ou na recepção da clínica"></label>
      <label class="f" style="grid-column:1/-1">Link da política de privacidade (opcional)<input name="politica" type="url" value="${esc(CFG.politica)}" placeholder="https://suaclinica.com.br/privacidade"></label>
      <p class="small muted" style="grid-column:1/-1;margin:0">Controladora: ${esc(CLINICA.razao)}, CNPJ ${esc(CLINICA.cnpj)}.</p>
-     <div class="row" style="grid-column:1/-1"><button class="btn pri" type="submit">Salvar</button></div></form></section></div>`;
+     <div class="row" style="grid-column:1/-1"><button class="btn pri" type="submit">Salvar</button></div></form>
+    <h2 style="margin-top:22px">PostureLab e os dados da sua conta</h2>
+    <p class="small muted" style="margin-top:0">Para os dados dos pacientes, a clínica é a controladora e o PostureLab é o operador. Pedidos sobre a conta da clínica e dos usuários (acesso, correção ou exclusão do login): <a href="mailto:${PRIV_EMAIL}">${PRIV_EMAIL}</a>.</p>
+    ${S.papel === 'admin' ? `<h3 style="margin-top:18px;color:var(--red)">Excluir a conta da clínica</h3>
+    <p class="small muted" style="margin-top:0">Apaga de forma definitiva todos os pacientes, avaliações, fotos, planos de exercícios e a equipe da clínica. Baixe o backup completo antes. Esta ação não pode ser desfeita.</p>
+    <div class="row"><button class="btn red" id="delClin">Excluir conta e todos os dados</button></div><p class="status" id="delSt"></p>` : ''}</section></div>`;
   $('#lgTerm').onclick = termModal;
+  if ($('#delClin')) $('#delClin').onclick = () => excluirClinica().catch(e => { console.warn(e); $('#delSt').textContent = 'Não foi possível excluir: ' + (e.message || 'erro'); $('#delClin').disabled = false; });
   lastBackup().then(d => { if (d) $('#bkInfo').textContent += ' Último backup: ' + fmtDT(d) + '.'; });
   showUso();
   $('#arqBtn').onclick = () => arquivar(+$('#arqIdade').value).catch(e => { console.warn(e); $('#arqSt').textContent = 'Não foi possível gerar o pacote: ' + (e.message || 'erro'); $('#arqBtn').disabled = false; });
@@ -625,17 +661,22 @@ function screenPatient(pac) {
     <label class="f">Altura (cm)<input name="altura" type="number" inputmode="decimal" min="80" max="230" required value="${esc(p.altura)}"></label>
     <label class="f">Peso (kg)<input name="peso" type="number" inputmode="decimal" min="20" max="300" value="${esc(p.peso)}"></label>
     <label class="f" style="grid-column:1/-1">Queixa principal / observações<textarea name="obs" rows="3">${esc(p.obs)}</textarea></label>
+    <fieldset class="lg" id="respBox" style="grid-column:1/-1;${ehMenor(p) ? '' : 'display:none'}"><legend>Responsável legal (paciente menor de 18 anos)</legend>
+     <label class="f">Nome do responsável<input name="respNome" value="${esc(p.resp?.nome || '')}" autocomplete="off"></label>
+     <label class="f">Vínculo<select name="respPar">${['Mãe', 'Pai', 'Responsável legal ou tutor'].map(v => `<option ${p.resp?.parentesco === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+     <p class="small muted" style="margin:0">Pela LGPD, os dados de menores só podem ser tratados com o consentimento de um dos pais ou do responsável legal.</p></fieldset>
     <p class="small muted" style="grid-column:1/-1;margin:0">A altura converte pixels em centímetros. O peso ajusta a massa estimada da cabeça (6,9% do peso corporal).</p>
     <fieldset class="lg" style="grid-column:1/-1"><legend>LGPD</legend>
      ${consentValid(p) ? `<p class="small" style="margin:0">Consentimento registrado em <b>${esc(fmtDT(p.lgpd.em))}</b>.</p>`
-     : `<label class="ck"><input type="checkbox" name="ok"> Paciente assinou o consentimento LGPD (contrato de prestação de serviços).</label>`}
+     : `<label class="ck"><input type="checkbox" name="ok"> <span id="okTxt">${ehMenor(p) ? 'O responsável legal assinou o consentimento LGPD pelo paciente (contrato de prestação de serviços).' : 'Paciente assinou o consentimento LGPD (contrato de prestação de serviços).'}</span></label>`}
     </fieldset>
     <div class="row" style="grid-column:1/-1"><button class="btn pri" type="submit">${pac ? 'Salvar' : 'Salvar e iniciar avaliação'}</button><button class="btn" type="button" id="pCancel">Cancelar</button></div>
    </form></section>`;
 
   $('#pCancel').onclick = () => pac ? screenPatientDetail(pac) : screenHome();
   const nascEl = $('#pf').nasc;
-  nascEl.oninput = () => { const v = nascEl.value.replace(/\D/g, '').slice(0, 8); nascEl.value = v.length > 4 ? `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4)}` : v.length > 2 ? `${v.slice(0, 2)}/${v.slice(2)}` : v; nascEl.setCustomValidity(''); };
+  nascEl.oninput = () => { const v = nascEl.value.replace(/\D/g, '').slice(0, 8); nascEl.value = v.length > 4 ? `${v.slice(0, 2)}/${v.slice(2, 4)}/${v.slice(4)}` : v.length > 2 ? `${v.slice(0, 2)}/${v.slice(2)}` : v; nascEl.setCustomValidity(''); updResp(); };
+  const updResp = () => { const m = nascEl.value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/), menor = !!m && ehMenor({nasc: `${m[3]}-${m[2]}-${m[1]}`}); $('#respBox').style.display = menor ? '' : 'none'; if ($('#okTxt')) $('#okTxt').textContent = menor ? 'O responsável legal assinou o consentimento LGPD pelo paciente (contrato de prestação de serviços).' : 'Paciente assinou o consentimento LGPD (contrato de prestação de serviços).'; };
   $('#pf').onsubmit = async e => {
     e.preventDefault(); const fd = new FormData(e.target);
     const nv = String(fd.get('nasc') || '').trim();
@@ -645,14 +686,16 @@ function screenPatient(pac) {
       fd.set('nasc', `${m[3]}-${m[2]}-${m[1]}`);
     }
     for (const k of ['nome', 'nasc', 'sexo', 'altura', 'peso', 'obs']) p[k] = String(fd.get(k) || '').trim();
+    const menor = ehMenor(p);
+    if (menor) { const rn = String(fd.get('respNome') || '').trim(); if (!rn) { toast('Paciente menor de 18 anos: informe o nome do responsável legal.'); e.target.respNome.focus(); return; } p.resp = {nome: rn, parentesco: String(fd.get('respPar') || '')}; }
     let novoTermo = false;
     if (!consentValid(p)) {
-      if (fd.get('ok')) { p.lgpd = {aceito: true, origem: 'contrato', em: new Date().toISOString(), por: S.me || ''}; novoTermo = true; }
-      else if (!pac) { toast('Confirme que o paciente assinou o consentimento LGPD no contrato.'); return; }
+      if (fd.get('ok')) { p.lgpd = {aceito: true, origem: 'contrato', em: new Date().toISOString(), por: S.me || '', ...(menor ? {resp: p.resp.nome, vinculo: p.resp.parentesco} : {})}; novoTermo = true; }
+      else if (!pac) { toast(menor ? 'Confirme que o responsável legal assinou o consentimento LGPD.' : 'Confirme que o paciente assinou o consentimento LGPD no contrato.'); return; }
     }
     try { await S.set('pac_' + p.id, p); } catch (er) { toast('Não foi possível salvar o paciente.'); return; }
     log(pac ? 'Cadastro alterado' : 'Paciente cadastrado', p.id);
-    if (novoTermo) log('Consentimento LGPD confirmado (contrato)', p.id);
+    if (novoTermo) log(menor ? `Consentimento LGPD confirmado pelo responsável legal (${p.resp.parentesco})` : 'Consentimento LGPD confirmado (contrato)', p.id);
     state.pac = p;
     if (pac) screenPatientDetail(p); else { state.ev = newEval(p); state.view = 'ant'; screenEval(); }
   };
@@ -667,13 +710,13 @@ async function screenPatientDetail(pac) {
    <section class="card" style="margin-top:16px"><h2>Evolução</h2><div id="evo"></div><div class="list" id="el" style="margin-top:12px"><p class="muted">Carregando…</p></div></section>
    <section class="card" style="margin-top:16px"><h3>LGPD</h3>
     <p class="small" style="margin-top:0">${consentValid(pac) ? `Consentimento confirmado em ${esc(fmtDT(pac.lgpd.em))} (contrato).` : 'Nenhum consentimento válido.'}</p>
-    <div class="row"><button class="btn" id="lExp">Exportar dados</button>${consentValid(pac) ? '<button class="btn red" id="lRev">Revogar consentimento</button>' : ''}<button class="btn red" id="lDel">Excluir paciente</button></div>
+    <div class="row"><button class="btn" id="lExp">Exportar dados</button>${consentValid(pac) ? '<button class="btn red" id="lRev">Revogar consentimento</button>' : ''}${S.papel === 'admin' ? '<button class="btn red" id="lDel">Excluir paciente</button>' : ''}</div>
     <details style="margin-top:12px"><summary class="small" style="cursor:pointer;min-height:32px">Registro de acessos</summary><div id="logs" class="small" style="margin-top:8px">Carregando…</div></details></section>`;
   $('#dEdit').onclick = () => screenPatient(pac);
   if ($('#dNew')) $('#dNew').onclick = () => { state.ev = newEval(pac); state.view = 'ant'; screenEval(); };
   if ($('#dCons')) $('#dCons').onclick = () => { if (pac.lgpd && pac.lgpd.revogado) { pac.lgpdAnterior = pac.lgpd; pac.lgpd = null; } screenPatient(pac); };
   $('#lExp').onclick = () => exportPatient(pac).catch(() => toast('Não foi possível exportar.'));
-  $('#lDel').onclick = () => deletePatient(pac);
+  if ($('#lDel')) $('#lDel').onclick = () => deletePatient(pac);
   if ($('#lRev')) $('#lRev').onclick = async () => {
     if (!await confirmBox('Registrar a revogação do consentimento? As avaliações já feitas continuam guardadas até o paciente pedir a exclusão, e novas avaliações ficam bloqueadas.', 'Revogar')) return;
     pac.lgpd.revogado = new Date().toISOString();
@@ -709,8 +752,8 @@ function evoChart(evs) {
   const pts = evs.map((e, i) => [x(i), y(e.sum?.score ?? 0)]);
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-height:200px" role="img" aria-label="Evolução do escore postural">
    ${[50, 70, 85].map(v => `<line x1="${pad}" x2="${W - pad}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".12"/><text x="4" y="${y(v) + 4}" font-size="11" fill="currentColor" opacity=".55">${v}</text>`).join('')}
-   <polyline fill="none" stroke="var(--blue)" stroke-width="3" points="${pts.map(p => p.join(',')).join(' ')}"/>
-   ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(--blue)"/><text x="${p[0]}" y="${p[1] - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${esc(evs[i].sum?.score ?? '')}</text><text x="${p[0]}" y="${H - 6}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">${esc(fmtDate(evs[i].data).slice(0, 5))}</text>`).join('')}</svg>`;
+   <polyline fill="none" stroke="#21B6A8" stroke-width="3" stroke-linejoin="round" points="${pts.map(p => p.join(',')).join(' ')}"/>
+   ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#123B4A" stroke="#39D9F2" stroke-width="2"/><text x="${p[0]}" y="${p[1] - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${esc(evs[i].sum?.score ?? '')}</text><text x="${p[0]}" y="${H - 6}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">${esc(fmtDate(evs[i].data).slice(0, 5))}</text>`).join('')}</svg>`;
 }
 async function openEval(ev) {
   app.innerHTML = '<p class="muted">Abrindo avaliação…</p>';
@@ -735,7 +778,7 @@ function screenEval() {
 }
 function silhouette(kind, viewId) {
   const src = {ant: 'boneco_frente.png', post: 'boneco_costas.png', latD: 'boneco_lado_d.png', latE: 'boneco_lado.png'}[viewId] || 'boneco_frente.png';
-  return `<div style="position:relative;height:230px;display:flex;justify-content:center" aria-hidden="true"><img src="${src}" alt="" style="height:230px;width:auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))"><span style="position:absolute;left:50%;top:-6px;bottom:-6px;border-left:1.5px dashed rgba(226,199,132,.85);z-index:1"></span></div>`;
+  return `<div style="position:relative;height:230px;display:flex;justify-content:center" aria-hidden="true"><img class="holo" src="${src}" alt="" style="height:230px;width:auto"><span style="position:absolute;left:50%;top:-6px;bottom:-6px;border-left:1.5px dashed rgba(57,217,242,.9);z-index:1"></span></div>`;
 }
 function drawDrop() {
   const v = VBY[state.view];
@@ -899,8 +942,8 @@ async function makeComparePdf(pac, A, B, sA, sB, pA, pB) {
   try {
     const {jsPDF} = await loadJsPdf();
     const doc = new jsPDF({unit: 'mm', format: 'a4'});
-    const INK = [45, 47, 53], MU = [100, 107, 118], OK = [63, 127, 79], BAD = [193, 18, 31];
-    const BL = hexRgb(S.clin.cor || '#2d2f35'), GD = [184, 149, 92];
+    const INK = [15, 47, 59], MU = [90, 111, 120], OK = [63, 127, 79], BAD = [193, 18, 31];
+    const BL = hexRgb(S.clin.cor || '#123b4a'), GD = [33, 182, 168];
     const SC = [[63, 127, 79], [183, 121, 31], [212, 84, 26], [193, 18, 31]];
     const W = 210, M = 14;
     const {header, footer} = pdfFrame(doc);
@@ -1049,7 +1092,7 @@ async function screenResult() {
 function delta(d, unit, upGood) { const good = upGood ? d > 0 : d < 0; const c = Math.abs(d) < 0.05 ? 'var(--mute)' : good ? 'var(--ok)' : 'var(--red)'; return `<b style="color:${c}">${d > 0 ? '+' : ''}${unit.includes('pts') ? f0(d) : f1(d)}${unit}</b>`; }
 function ring(v, col) {
   const R = 80, C = 2 * Math.PI * R, off = C * (1 - (v ?? 0) / 100);
-  return `<svg class="ring" viewBox="0 0 200 200" role="img" aria-label="Escore ${v ?? 'sem dados'} de 100"><circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--soft)" stroke-width="16"/>
+  return `<svg class="ring" viewBox="0 0 200 200" role="img" aria-label="Escore ${v ?? 'sem dados'} de 100"><circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--soft)" stroke-width="16"/><circle cx="100" cy="100" r="96" fill="none" stroke="#39D9F2" stroke-opacity=".35" stroke-width="1" stroke-dasharray="2 6"/>
    <circle class="v" cx="100" cy="100" r="${R}" fill="none" stroke="${col}" stroke-width="16" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 100 100)"/>
    <text x="100" y="108" text-anchor="middle" font-size="52" font-weight="700" fill="currentColor">${v ?? '–'}</text><text x="100" y="134" text-anchor="middle" font-size="14" fill="currentColor" opacity=".6">de 100</text></svg>`;
 }
@@ -1058,7 +1101,7 @@ function headFig(kg, mass) {
   const k = 0.5, px = 70, py = 190, ix = px - 105 * k, iy = py - 300 * k, iw = 225 * k, ih = 309 * k;
   const ex0 = ix + 138 * k, ey0 = iy + 108 * k, a = ang / DEG, ex = px + (ex0 - px) * Math.cos(a) - (ey0 - py) * Math.sin(a), ey = py + (ex0 - px) * Math.sin(a) + (ey0 - py) * Math.cos(a);
   return `<svg class="headfig" viewBox="0 0 300 200" role="img" aria-label="Peso efetivo da cabeça ${f1(kg)} quilos">
-   <line x1="${px}" y1="196" x2="${px}" y2="10" stroke="var(--gold)" stroke-dasharray="5 5" stroke-width="1.5"/>
+   <line x1="${px}" y1="196" x2="${px}" y2="10" stroke="#39D9F2" stroke-dasharray="5 5" stroke-width="1.5"/>
    <g transform="rotate(${ang} ${px} ${py})"><image href="boneco_cabeca.png" x="${ix}" y="${iy}" width="${iw}" height="${ih}"/></g>
    <circle cx="${ex}" cy="${ey}" r="4" fill="var(--red)" stroke="#fff" stroke-width="1.5"/>
    <path d="M${ex} ${Math.max(6, ey - 70)} v${Math.min(52, ey - 18)}" stroke="${c}" stroke-width="4" marker-end="url(#ah)"/>
@@ -1108,7 +1151,7 @@ let jsp = null;
 function loadJsPdf() {
   if (window.jspdf) return Promise.resolve(window.jspdf);
   if (jsp) return jsp;
-  jsp = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'; s.onload = () => ok(window.jspdf); s.onerror = () => { jsp = null; ko(new Error('falha ao carregar gerador de PDF')); }; document.head.appendChild(s); });
+  jsp = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'lib/jspdf.umd.min.js'; s.onload = () => ok(window.jspdf); s.onerror = () => { jsp = null; ko(new Error('falha ao carregar gerador de PDF')); }; document.head.appendChild(s); });
   return jsp;
 }
 async function makePdf(sum, prev) {
@@ -1117,7 +1160,7 @@ async function makePdf(sum, prev) {
     const {jsPDF} = await loadJsPdf();
     const ev = state.ev, pac = pacOf(ev), P = state.pac;
     const doc = new jsPDF({unit: 'mm', format: 'a4'});
-    const RD = [193, 18, 31], INK = [45, 47, 53], MU = [100, 107, 118];
+    const RD = [193, 18, 31], INK = [15, 47, 59], MU = [90, 111, 120];
     const SC = [[63, 127, 79], [183, 121, 31], [212, 84, 26], [193, 18, 31]];
     const W = 210, M = 14;
     const {header, footer} = pdfFrame(doc);
@@ -1226,9 +1269,9 @@ async function makePdf(sum, prev) {
 
 /* ================= PostureLab: marca, clínica e cadastro ================= */
 function brandBlock() { return `<div style="text-align:center;margin:0 auto 18px"><img src="mark_grafite.png" alt="" style="height:64px"><div class="wm" style="color:var(--ink);margin-top:12px;font-size:20px">POSTURE<i>LAB</i></div><div class="small muted" style="margin-top:4px">Tecnologia aplicada à postura humana</div><div class="small" style="margin-top:6px;color:var(--gold);font-weight:600">Versão de teste</div></div>`; }
-const hexRgb = h => { const m = String(h || '#2d2f35').replace('#', ''); return [0, 2, 4].map(i => parseInt(m.slice(i, i + 2), 16) || 0); };
+const hexRgb = h => { const m = String(h || '#123b4a').replace('#', ''); return [0, 2, 4].map(i => parseInt(m.slice(i, i + 2), 16) || 0); };
 const lum = h => { const [r, g, b] = hexRgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
-const PALETA = [['#2d2f35', 'Grafite'], ['#719372', 'Verde sálvia'], ['#0f766e', 'Petróleo'], ['#1e3a8a', 'Azul'], ['#8e1b22', 'Vinho'], ['#6d28d9', 'Roxo'], ['#b45309', 'Terracota'], ['#be185d', 'Rosa']];
+const PALETA = [['#123b4a', 'Azul petróleo PostureLab'], ['#2d2f35', 'Grafite'], ['#719372', 'Verde sálvia'], ['#0f766e', 'Verde-azulado'], ['#1e3a8a', 'Azul'], ['#8e1b22', 'Vinho'], ['#6d28d9', 'Roxo'], ['#b45309', 'Terracota'], ['#be185d', 'Rosa']];
 function applyClin() {
   const d = S.clin || {};
   CLINICA = {razao: (d.fat && d.fat.razao) || d.razao || d.fantasia || '', cnpj: (d.fat && d.fat.doc) || d.doc || '', end: d.end || '', fone: d.whats || d.fone || '', site: d.site || '', nome: d.fantasia || ''};
@@ -1239,11 +1282,11 @@ function applyClin() {
 }
 // moldura do PDF com a cor e a logo da clínica
 function pdfFrame(doc) {
-  const W = 210, M = 14, d = S.clin || {}, cor = hexRgb(d.cor || '#2d2f35'), dark = lum(d.cor || '#2d2f35') < .45;
-  const INK = [45, 47, 53], MU = [100, 107, 118];
+  const W = 210, M = 14, d = S.clin || {}, cor = hexRgb(d.cor || '#123b4a'), dark = lum(d.cor || '#123b4a') < .45;
+  const INK = [15, 47, 59], MU = [90, 111, 120];
   const header = t => {
     doc.setFillColor(...cor); doc.rect(0, 0, W, 22, 'F');
-    doc.setFillColor(184, 149, 92); doc.rect(0, 22, W, 0.9, 'F');
+    doc.setFillColor(33, 182, 168); doc.rect(0, 22, W, 0.9, 'F');
     if (d.logo && d.logoW) {
       const h = 14, w = Math.min(46, h * d.logoW / d.logoH), hh = w * d.logoH / d.logoW;
       doc.setFillColor(255, 255, 255); doc.roundedRect(M - 2, 4, w + 4, 14, 2, 2, 'F');
@@ -1271,13 +1314,14 @@ function screenSignup() {
     <label class="f">Repita a senha<input name="s2" type="password" minlength="10" autocomplete="new-password" required></label>
     <button class="btn pri" type="submit">Criar conta</button>
     <button class="btn" type="button" id="sBack">Já tenho conta</button>
-    <p class="small muted" id="sMsg" style="margin:0;text-align:center">Depois de criar a conta você preenche os dados da clínica e começa os 7 dias grátis.</p></form></section>`;
+    <p class="small muted" id="sMsg" style="margin:0;text-align:center">Depois de criar a conta você preenche os dados da clínica e começa os 7 dias grátis.</p>
+    <p class="small muted" style="margin:0;text-align:center">Privacidade e dados: <a href="mailto:${PRIV_EMAIL}">${PRIV_EMAIL}</a></p></form></section>`;
   $('#sBack').onclick = () => screenLogin();
   $('#sf').onsubmit = async e => {
     e.preventDefault(); const fd = new FormData(e.target);
     if (fd.get('s1') !== fd.get('s2')) { $('#sMsg').textContent = 'As senhas não conferem.'; return; }
     $('#sMsg').textContent = 'Criando conta…';
-    const r = await sb.auth.signUp({email: String(fd.get('email')).trim(), password: String(fd.get('s1')), options: {emailRedirectTo: location.origin + location.pathname}});
+    const r = await sb.auth.signUp({email: String(fd.get('email')).trim(), password: String(fd.get('s1')), options: {emailRedirectTo: SITE_URL}});
     if (r.error) { $('#sMsg').textContent = 'Não foi possível criar: ' + r.error.message; return; }
     if (r.data.session) return start();
     $('#sMsg').innerHTML = '<b>Quase lá!</b> Enviamos um link de confirmação para o seu e-mail. Abra o link e você volta para cá para cadastrar a clínica.';
@@ -1324,11 +1368,14 @@ function addrSetup(p) {
   };
 }
 const WSTEPS = ['Clínica', 'Faturamento', 'Personalização', 'Equipe', 'Termos e plano'];
-function screenOnboarding() { document.body.classList.add('nologin'); wizard({cor: '#2d2f35', plano: 'mensal', equipe: [], email: S.me || ''}, false); }
+function screenOnboarding() { document.body.classList.add('nologin'); wizard({cor: '#123b4a', plano: 'mensal', equipe: [], email: S.me || ''}, false); }
 async function screenCfg() {
   if (S.papel !== 'admin') { app.innerHTML = '<section class="card"><h2>Dados da clínica</h2><p class="muted">Só o administrador da clínica pode alterar estes dados.</p></section>'; return; }
   wizard(JSON.parse(JSON.stringify(S.clin || {})), true);
 }
+const TERMOS_VERSAO = '1.0';
+// registro dos aceites no servidor: data, hora e usuário são gravados pelo banco, não pelo navegador
+async function registrarAceites(cid, tipos) { try { const r = await sb.from('aceites').insert(tipos.map(tipo => ({clinica_id: cid, tipo, versao: TERMOS_VERSAO}))); if (r.error) console.warn('aceites', r.error.message); } catch (e) { console.warn(e); } }
 function wizard(d, edit) {
   let step = 0; d.fat = d.fat || {}; d.equipe = d.equipe || [];
   const v = k => esc(d[k] || ''), fv = k => esc(d.fat[k] || '');
@@ -1355,11 +1402,12 @@ function wizard(d, edit) {
       <label class="f">Responsável financeiro<input name="f_resp" value="${fv('resp')}"></label></div>`;
     if (step === 2) body = `<h2>Personalização</h2><p class="muted small">A logo e a cor entram nos relatórios e no plano de exercícios. A roupa dos avatares muda para a cor escolhida.</p>
       <div class="prev"><div><label class="f">Logo da clínica (PNG ou SVG, de preferência com fundo transparente)<input type="file" id="wLogo" accept="image/png,image/svg+xml,image/jpeg"></label>
+       <label class="ck small" style="margin-top:8px"><input type="checkbox" id="wLogoOk" ${d.logoAut ? 'checked' : ''}> Declaro que a clínica é titular desta logo ou tem autorização para usá-la. O PostureLab usa a logo apenas nos relatórios e planos da própria clínica e não a divulga sem autorização por escrito.</label>
        <p class="small" style="margin:14px 0 6px;font-weight:600">Cor principal</p><div class="sw" id="wSw">${PALETA.map(([c, n]) => `<button type="button" title="${n}" aria-label="${n}" data-c="${c}" aria-pressed="${(d.cor || '').toLowerCase() === c}" style="background:${c}"></button>`).join('')}</div>
-       <label class="f" style="margin-top:10px;max-width:220px">Ou a cor exata da marca<input type="color" id="wCor" value="${esc(d.cor || '#2d2f35')}" style="padding:2px;height:44px"></label>
+       <label class="f" style="margin-top:10px;max-width:220px">Ou a cor exata da marca<input type="color" id="wCor" value="${esc(d.cor || '#123b4a')}" style="padding:2px;height:44px"></label>
        <p class="small muted" id="wCorNote"></p>
        <div class="prevrep" style="margin-top:10px"><div class="ph" id="wPh"><span id="wPl"></span><span>Avaliação Postural</span></div><div class="pl"></div><div class="pb">Prévia do cabeçalho do relatório em PDF</div></div></div>
-       <div><canvas id="wAv" width="360" height="270" style="width:100%;border-radius:10px;border:1px solid var(--line);background:#fff"></canvas><p class="small muted" style="text-align:center;margin:4px 0 0">Avatar na cor da clínica</p></div></div>`;
+       <div><canvas id="wAv" role="img" aria-label="Prévia do avatar na cor da clínica" width="360" height="270" style="width:100%;border-radius:10px;border:1px solid var(--line);background:#fff"></canvas><p class="small muted" style="text-align:center;margin:4px 0 0">Avatar na cor da clínica</p></div></div>`;
     if (step === 3) body = `<h2>Equipe</h2><p class="muted small">Cada profissional entra com o próprio e-mail. Depois de adicionado aqui, ele cria a conta com esse mesmo e-mail e já vê os pacientes da clínica.</p>
       <div class="list" id="wEq"></div>
       <div class="form" style="margin-top:12px"><label class="f">Nome<input id="eN"></label><label class="f">E-mail<input id="eE" type="email"></label>
@@ -1382,7 +1430,7 @@ function wizard(d, edit) {
     if ($('#wOut')) $('#wOut').onclick = async () => { await sb.auth.signOut(); screenLogin(); };
     if ($('#wBack')) $('#wBack').onclick = () => { collect(true); step--; draw(); };
     if ($('#wNext')) $('#wNext').onclick = () => { if (collect()) { step++; draw(); } };
-    if ($('#wSave')) $('#wSave').onclick = async () => { if (!collect()) return; try { await S.saveClin(d); toast('Dados da clínica salvos.'); } catch (e) { $('#wMsg').textContent = 'Não foi possível salvar: ' + e.message; } };
+    if ($('#wSave')) $('#wSave').onclick = async () => { if (!collect()) return; try { await S.saveClin(d); if (d.logo && d.logoAut) registrarAceites(S.cl, ['uso_logo']); toast('Dados da clínica salvos.'); } catch (e) { $('#wMsg').textContent = 'Não foi possível salvar: ' + e.message; } };
     if ($('#wFim')) $('#wFim').onclick = finish;
     if (step === 0) addrSetup('c');
     if (step === 1) { addrSetup('b'); $('#fSame').onchange = e => { $('#fAddr').style.display = e.target.checked ? 'none' : ''; }; }
@@ -1396,15 +1444,17 @@ function wizard(d, edit) {
     if (f.elements.c_cep) { d.endc = addrRead('c'); d.end = addrTxt(d.endc); }
     if ($('#fSame')) { d.fat.mesmo = $('#fSame').checked; if (d.fat.mesmo) { d.fat.endc = d.endc; } else if (f.elements.b_cep) { d.fat.endc = addrRead('b'); } d.fat.end = addrTxt(d.fat.endc); }
     if (loose) return true;
+    if ($('#wLogoOk') && d.logo && !d.logoAut) { $('#wMsg').textContent = 'Confirme a autorização de uso da logo, ou remova a logo.'; return false; }
     const bad = [...f.querySelectorAll('input[required],select[required]')].find(el => !el.value.trim() && el.offsetParent !== null);
     const cepBad = [...f.querySelectorAll('input[name$="_cep"]')].find(el => el.offsetParent !== null && (f.elements[el.name.replace('_cep', '_pais')].value || 'Brasil').toLowerCase() === 'brasil' && el.value.replace(/\D/g, '').length !== 8);
     if (!bad && cepBad) { $('#wMsg').textContent = 'CEP inválido: use 8 dígitos.'; cepBad.focus(); return false; }
     if (bad) { $('#wMsg').textContent = 'Preencha os campos com *.'; bad.focus(); return false; }
+    if (f.elements.f_doc && ![11, 14].includes(f.elements.f_doc.value.replace(/\D/g, '').length)) { $('#wMsg').textContent = 'CNPJ ou CPF inválido: use 14 dígitos (CNPJ) ou 11 dígitos (CPF).'; f.elements.f_doc.focus(); return false; }
     $('#wMsg').textContent = ''; return true;
   };
   const setupStyle = () => {
     const paint = async () => {
-      const ph = $('#wPh'), dark = lum(d.cor) < .45; ph.style.background = d.cor; ph.style.color = dark ? '#fff' : '#2d2f35';
+      const ph = $('#wPh'), dark = lum(d.cor) < .45; ph.style.background = d.cor; ph.style.color = dark ? '#fff' : '#0f2f3b';
       $('#wPl').innerHTML = d.logo ? `<span style="background:#fff;border-radius:6px;padding:3px 6px;display:inline-flex"><img src="${d.logo}" alt="logo"></span>` : esc(d.fantasia || 'Sua clínica');
       $('#wCorNote').textContent = avatarColor(d.cor) !== d.cor.toLowerCase() ? 'Cor muito clara para a roupa dos avatares: usamos um tom mais escuro dela.' : '';
       for (const b of app.querySelectorAll('#wSw button')) b.setAttribute('aria-pressed', b.dataset.c === d.cor.toLowerCase());
@@ -1413,6 +1463,7 @@ function wizard(d, edit) {
     };
     for (const b of app.querySelectorAll('#wSw button')) b.onclick = () => { d.cor = b.dataset.c; $('#wCor').value = d.cor; paint(); };
     $('#wCor').oninput = e => { d.cor = e.target.value.toLowerCase(); paint(); };
+    $('#wLogoOk').onchange = e => { d.logoAut = e.target.checked ? {em: new Date().toISOString(), por: S.me, versao: TERMOS_VERSAO} : null; };
     $('#wLogo').onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 2 * 1048576) { toast('Logo acima de 2 MB.'); return; } Object.assign(d, await prepLogo(f)); paint(); };
     paint();
   };
@@ -1431,13 +1482,14 @@ function wizard(d, edit) {
   };
   const finish = async () => {
     if (!$('#t1').checked || !$('#t2').checked || !$('#t3').checked) { $('#wMsg').textContent = 'Marque os três aceites para continuar.'; return; }
-    d.aceite = {em: new Date().toISOString(), versao: '1.0', por: S.me};
+    d.aceite = {em: new Date().toISOString(), versao: TERMOS_VERSAO, por: S.me};
     const t = new Date(); t.setDate(t.getDate() + 7); d.teste_ate = t.toISOString().slice(0, 10); d.criado = today();
     const equipe = d.equipe; delete d.equipe;
     $('#wFim').disabled = true; $('#wMsg').textContent = 'Criando a clínica…';
     const r = await sb.rpc('criar_clinica', {d});
     if (r.error) { $('#wMsg').textContent = 'Não foi possível criar: ' + r.error.message; $('#wFim').disabled = false; d.equipe = equipe; return; }
     for (const m of equipe) await sb.from('membros').insert({clinica_id: r.data, ...m});
+    await registrarAceites(r.data, ['termos_uso', 'politica_privacidade', 'contrato_dados', ...(d.logo && d.logoAut ? ['uso_logo'] : [])]);
     toast('Clínica criada. Bom teste!'); start();
   };
   draw();
@@ -1478,7 +1530,7 @@ function placeholder(name) {
 }
 async function exCanvas(ex, sex) {
   if (ex.foto) return loadImg(ex.foto);
-  if (ex.img && AV_IMG[ex.img]) { try { return await recolored(ex.img, sex === 'F' ? 'f' : 'm', (S.clin.cor || '#2d2f35').toLowerCase()); } catch (e) {} }
+  if (ex.img && AV_IMG[ex.img]) { try { return await recolored(ex.img, sex === 'F' ? 'f' : 'm', (S.clin.cor || '#123b4a').toLowerCase()); } catch (e) {} }
   return placeholder(ex.nome);
 }
 
@@ -1612,7 +1664,7 @@ async function screenPlan(sum) {
   draw();
 }
 async function drawPlanPages(doc, header, footer, ev, P, sum) {
-  const W = 210, M = 14, INK = [45, 47, 53], MU = [100, 107, 118], GD = [168, 130, 63];
+  const W = 210, M = 14, INK = [15, 47, 59], MU = [90, 111, 120], GD = [23, 143, 132];
   const sex = ev.plano.sexo || (P.sexo === 'F' ? 'F' : 'M');
   await loadExc();
   const itens = ev.plano.itens.map(p => ({p, e: exById(p.id)})).filter(x => x.e);
@@ -1636,7 +1688,7 @@ async function drawPlanPages(doc, header, footer, ev, P, sum) {
     doc.setFontSize(9); const t = doc.splitTextToSize(e.como, tw); doc.text(t.slice(0, 4), tx, y + 18.5);
     let yy = y + 18.5 + 4 * Math.min(4, t.length) + 1.5;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); const dz = [p.dose, p.freq].filter(Boolean).join('  ·  '); doc.text(dz, tx, yy);
-    if (e.cuidado) { doc.setFont('helvetica', 'normal'); doc.setTextColor(138, 109, 52); doc.text(doc.splitTextToSize('Cuidado: ' + e.cuidado, tw).slice(0, 2), tx, yy + 4.5); doc.setTextColor(...INK); }
+    if (e.cuidado) { doc.setFont('helvetica', 'normal'); doc.setTextColor(15, 111, 102); doc.text(doc.splitTextToSize('Cuidado: ' + e.cuidado, tw).slice(0, 2), tx, yy + 4.5); doc.setTextColor(...INK); }
     y += h;
   }
   if (y + 18 > 274) newPage();
@@ -1693,6 +1745,23 @@ sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') screenNewPassw
 if (/type=(invite|recovery)/.test(location.hash)) { setTimeout(() => sb.auth.getSession().then(r => r.data.session ? screenNewPassword() : screenLogin('Link expirado. Peça um novo convite.')), 600); }
 else start();
 $('#navOut').onclick = async () => { await sb.auth.signOut(); screenLogin('Você saiu.'); };
+// saída automática por inatividade: aviso aos 30 minutos parados, saída 1 minuto depois se ninguém responder
+(() => {
+  const LIMITE = 30 * 60 * 1000, AVISO = 60 * 1000; let ultimo = Date.now(), avisando = false;
+  const mexeu = () => { if (!avisando) ultimo = Date.now(); };
+  for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll']) addEventListener(ev, mexeu, {passive: true, capture: true});
+  setInterval(async () => {
+    if (!started || avisando || Date.now() - ultimo < LIMITE) return;
+    avisando = true; const box = document.createElement('div'); document.body.appendChild(box);
+    box.innerHTML = `<div class="modal" style="z-index:10000"><div class="card" style="max-width:420px"><h3 style="margin-top:0">Você ainda está aí?</h3><p class="small">Por segurança, o PostureLab vai sair desta conta em <b id="idleS">60</b> segundos por falta de uso.${state.dirty ? ' Há uma avaliação com alterações não salvas.' : ''}</p><div class="row" style="justify-content:flex-end"><button class="btn pri" id="idleOk">Continuar conectado</button></div></div></div>`;
+    const fim = Date.now() + AVISO;
+    const t = setInterval(async () => {
+      const r = Math.max(0, Math.ceil((fim - Date.now()) / 1000)); const el = box.querySelector('#idleS'); if (el) el.textContent = r;
+      if (r <= 0) { clearInterval(t); avisando = false; box.remove(); layer.innerHTML = ''; started = false; try { await sb.auth.signOut(); } catch (e) {} screenLogin('Você saiu por inatividade. Entre de novo para continuar.'); }
+    }, 1000);
+    box.querySelector('#idleOk').onclick = () => { clearInterval(t); avisando = false; ultimo = Date.now(); box.remove(); };
+  }, 30 * 1000);
+})();
 setTimeout(() => getPose().catch(() => {}), 2500);
 window.__test = {compute, summarize, fromLandmarks, hansFactor, state, S, detect, screenEval, screenResult, VIEWS, templatePts, screenPlan, sugestao, achados};
 }
